@@ -1,0 +1,20 @@
+Package: PeakFuseR
+Title: Mass Spectrometry Feature Detection Pipeline for Direct Infusion MS Data
+Version: 1.1.0
+Authors@R:
+    person("Nishant", "Panicker", role = c("aut", "cre"),
+           email = "nishant.panicker@pitt.edu")
+Author: Nishant Panicker [aut, cre]
+Maintainer: Nishant Panicker <nishant.panicker@pitt.edu>
+Description: A pipeline for processing direct infusion mass spectrometry (DIMS) data using Gaussian-model based clustering. Performs per-file peak calling, ringing artifact removal, inter-sample calibration and quality control, and sample alignment into a sparse sample-by-feature matrix. The package was designed for exometabolomics data acquired via liquid extraction surface analysis (LESA) on QExactive Plus instruments.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3
+Imports:
+    data.table,
+    Matrix
+Suggests:
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+

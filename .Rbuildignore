@@ -1,0 +1,6 @@
+^examples$
+^\.github$
+^README\.md$
+^\.gitignore$
+^.*\.Rproj$
+^\.Rproj\.user$
