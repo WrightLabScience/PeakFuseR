@@ -12,7 +12,6 @@ filter_feature_matrix(
   collapse_polymers = FALSE,
   collapse_adducts = FALSE,
   drop_background_groups = FALSE,
-  sample_rule = c("pooled_censored", "per_sample_plain"),
   repeat_mass = 44.026215,
   adduct_masses = c(`[M+Na]` = 22.989218, `[M+NH4]` = 18.033823, `[M+K]` = 38.963158),
   group_ppm = 1,
@@ -23,11 +22,12 @@ filter_feature_matrix(
   replicate_output_path = NULL,
   centroid_output_path = NULL,
   keep_blank_row = FALSE,
-  blank_conf = NULL
+  blank_conf = NULL,
+  snr = 0
 )
 }
 \arguments{
-\item{matrix_path}{Character: Step 3 matrix written with \code{defer_background = TRUE}.}
+\item{matrix_path}{Character: the Step 3 matrix.}
 
 \item{output_path}{Character: path for the processed matrix.}
 
@@ -39,8 +39,6 @@ isotope envelope, polymer series and adduct group. All default FALSE.}
 \item{drop_background_groups}{Logical: when the background filter rejects any member of
 a detected group, remove the whole group (\code{\link{drop_incomplete_groups}}).
 Applies to whichever group kinds were detected. Default FALSE.}
-
-\item{sample_rule}{Character: \code{"pooled_censored"} or \code{"per_sample_plain"}.}
 
 \item{repeat_mass}{Numeric: the polymer repeating unit. Default 44.026215 (C2H4O).}
 
@@ -70,7 +68,7 @@ Invisible list with the matrix, the surviving m/z, and feature counts.
 }
 \description{
 Takes the matrix Step 3 built and removes what should not be reported. Step 3 must have
-been run with \code{defer_background = TRUE}, which leaves the pooled blanks in the
+left the pooled blanks in the
 matrix as their own row and records the measured sigma and censoring point alongside it.
 }
 \details{

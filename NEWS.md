@@ -1,3 +1,62 @@
+# PeakFuseR 1.2.0
+
+## Post-hoc total-lnSNR filter in Step 4
+
+* **`filter_total_snr()`** is a new exported function, and `filter_feature_matrix()` takes an
+  `snr` argument that applies it. A feature is kept when the lnSNR its sample rows report
+  sums above `log(snr)`, so the evidence weighed is the feature's total across samples
+  rather than any single sample's value. A feature seen faintly in many samples and one seen
+  strongly in a single sample are both retained; a feature seen once and faintly is not.
+
+  The threshold is given as a raw SNR and compared on the log scale. The default `snr = 0`
+  gives `log(0) = -Inf` and disables the filter, leaving existing output unchanged; `snr = 1`
+  gives `log(1) = 0`, which keeps every feature carrying signal but drops any whose samples
+  sum to exactly zero.
+
+  The filter runs after the background filter and before the group operations. That is the
+  order the MTBLS79 parameter sweep used when it chose the operating point: the threshold
+  ladder was scored on the `blank_conf` variants, not on the Step 3 matrix. Placing
+  it before background removal would change what the censored blank model is fitted to.
+
+## Background removal belongs to Step 4 alone
+
+* **Step 3 no longer removes background.** `build_feature_matrix()` previously took
+  `defer_background`, and with it unset performed the blank comparison itself. That argument
+  and the branch behind it are gone: Step 3 now always keeps the pooled blanks as their own
+  row, always leaves sample support to be judged later, and always records the background
+  parameters beside the matrix. Every Step 3 output is therefore a Step 4 input.
+
+  Code passing `defer_background = TRUE` will fail, the argument no longer existing. Code
+  relying on the default `FALSE` to get a background-subtracted matrix out of Step 3 will
+  instead receive one with the blanks still in, and must call `filter_feature_matrix()` to
+  obtain what it had before. The features and values are unchanged; what moved is where the
+  blank comparison happens.
+
+## One rule for the sample side of the background filter
+
+* **`sample_rule` is removed from `filter_background()` and `filter_feature_matrix()`**, along
+  with the `"per_sample_plain"` rule it selected. That rule took each sample's plain mean over
+  its detecting replicates and kept a feature if any single sample cleared the blank bar,
+  reading a non-detection as a true absence. The pooled censored estimate is now the only
+  behaviour, so non-detections are read as values below the Step 1 cutoff on both the sample
+  and the blank side.
+
+  `sample_wells` is consequently required in practice: it still defaults to `NULL`, but there
+  is no longer a path that runs without it, and `filter_feature_matrix()` now errors plainly
+  when `replicate_matrix_path` is absent rather than only under the pooled rule.
+
+## Step 4 checks the scale it was handed
+
+* **The matrix value type now travels with the background parameters.** Step 3 records
+  `value_type`, and `filter_feature_matrix()` refuses to run the background filter on anything
+  other than `"mean_log_snr"` or `"log_snr"`, the censored model being fitted on the log scale.
+  This check previously lived in the Step 3 branch that was removed.
+
+  Step 3 outputs produced before this release carry no `value_type` and are let through, there
+  being nothing to check them against. A matrix of another value type built with an earlier
+  version will therefore still be fitted on the wrong scale; rebuild Step 3 if that is in
+  doubt.
+
 # PeakFuseR 1.1.1
 
 ## Replicate joining added log SNRs where it should have added SNRs

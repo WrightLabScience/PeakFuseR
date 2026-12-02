@@ -9,7 +9,6 @@ filter_background(
   n_detected,
   blank_row,
   params,
-  sample_rule = c("pooled_censored", "per_sample_plain"),
   sample_wells = NULL,
   blank_conf = NULL
 )
@@ -23,9 +22,7 @@ filter_background(
 
 \item{params}{List: the background parameters Step 3 measured.}
 
-\item{sample_rule}{Character: \code{"pooled_censored"} or \code{"per_sample_plain"}.}
-
-\item{sample_wells}{Matrix or NULL: replicate by feature lnSNR, needed by the pooled rule.}
+\item{sample_wells}{Matrix: replicate by feature lnSNR, pooled for the sample estimate.}
 
 \item{blank_conf}{Numeric or NULL: confidence level, defaulting to the one Step 3 used.}
 }
@@ -50,13 +47,9 @@ Where no blank detected the feature there is no evidence against it and no bar i
 
 \section{The sample side}{
 
-\code{"per_sample_plain"} is the rule that used to live in Step 3: each sample's mean is
-the ordinary mean of its detecting replicates, uncorrected, and a feature is kept if any
-single sample clears the bar. It reads a non-detection as a true absence.
-
-\code{"pooled_censored"} pools every sample well into one estimate and fits the same
-censored model used for the blanks, so non-detections are read as values below the
-cutoff on both sides. It needs \code{sample_wells}, because the pooling is over wells
-rather than over strain means.
+Every sample well is pooled into one estimate and fitted with the same censored model used
+for the blanks, so non-detections are read as values below the cutoff on both sides. The
+pooling is over wells rather than over strain means, which is why \code{sample_wells} is
+required.
 }
 

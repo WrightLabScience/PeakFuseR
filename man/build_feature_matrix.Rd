@@ -13,7 +13,6 @@ build_feature_matrix(
   nCores = 1L,
   output_value_type = "mean_log_snr",
   blank_conf = 0.95,
-  defer_background = FALSE,
   cross_sample_coef_fallback = 5e-06,
   min_replicate_peak_frac = 0.2,
   min_total_detected = 1L,
@@ -39,9 +38,7 @@ master centroid feature list (post blank removal) as an RDS.}
 \item{output_value_type}{Character: matrix value type -- "mean_log_snr" (default; mean log SNR
 across detecting replicates), "probability", "total_log_snr", or "fraction". "log_snr" aliases "mean_log_snr".}
 
-\item{blank_conf}{Numeric: confidence level for both intervals. Default 0.95.}
-
-\item{defer_background}{Logical: when TRUE, no background subtraction is done here.
+\item{blank_conf}{Numeric: confidence level for both intervals. Default 0.95.
 The pooled blanks travel with the matrix as their own row, no feature is dropped, and
 the measured sigma and censoring point are written alongside the output for
 \code{\link{filter_feature_matrix}} to use. Default FALSE, which keeps the historical

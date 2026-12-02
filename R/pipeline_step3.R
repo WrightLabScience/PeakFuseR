@@ -47,7 +47,6 @@
 #' @param cross_sample_coef_fallback Numeric: relative m/z SD used when both the
 #'   cross-sample and pooled-m/z estimates fail. Default 5e-6 (5 ppm).
 #' @param blank_conf Numeric: confidence level for both intervals. Default 0.95.
-#' @param defer_background Logical: when TRUE, no background subtraction is done here.
 #'   The pooled blanks travel with the matrix as their own row, no feature is dropped, and
 #'   the measured sigma and censoring point are written alongside the output for
 #'   \code{\link{filter_feature_matrix}} to use. Default FALSE, which keeps the historical
@@ -68,7 +67,6 @@ build_feature_matrix <- function(qc_path,
                                  nCores = 1L,
                                  output_value_type = "mean_log_snr",
                                  blank_conf = 0.95,
-                                 defer_background = FALSE,
                                  cross_sample_coef_fallback = 5e-6,
                                  min_replicate_peak_frac = 0.2,
                                  min_total_detected = 1L,
@@ -420,59 +418,27 @@ build_feature_matrix <- function(qc_path,
 
   n_features_post <- n_features_pre
   keep_features <- has_sample
-  if (defer_background) {
-    # Step 4 decides what to keep, so nothing is dropped here and the blanks ride along as
-    # their own row. Sample support is deferred too, or a feature only the blanks saw would
-    # be gone before Step 4 could weigh it.
-    keep_features <- rep(TRUE, n_features_pre)
-    if (has_blanks) {
-      M <- rbind(M, blank_xbar)
-      Kmat <- rbind(Kmat, blank_k)
-      rownames(M)[nrow(M)] <- blank_row_label
-      rownames(Kmat)[nrow(Kmat)] <- blank_row_label
-    }
-    # master_mz travels with the parameters. Column names are character, so recovering the
-    # m/z from them costs a unit in the last place, and Step 4 must not perturb the vector.
-    saveRDS(list(blank_sigma = blank_sigma, blank_censor = blank_censor,
-                 n_blank_files = length(blank_files), blank_conf = blank_conf,
-                 blank_row_label = blank_row_label, has_blanks = has_blanks,
-                 master_mz = master_mz),
-            background_params_path(output_path))
-    log_message(paste0("  Background subtraction deferred to Step 4 (sigma = ",
-                       signif(blank_sigma, 4), ", censor = ", signif(blank_censor, 4),
-                       ", ", length(blank_files), " blanks kept as row \"",
-                       blank_row_label, "\")"), step = "step3")
-  } else if (has_blanks) {
-    log_message(paste("Applying blank removal (", length(blank_files),
-                      "blanks)"), step = "step3")
-    if (!value_type %in% c("mean_log_snr", "log_snr"))
-      stop("background subtraction needs a per-replicate mean on the log scale; ",
-           "set output_value_type to \"mean_log_snr\".")
-
-    # The non-detections are informative, medium being present in every blank, so the
-    # background mean is the censored MLE and its upper bound is the bar. No blank peak
-    # means no bar.
-    blank_hi <- fit_censored_normal(blank_k, blank_xbar, n = length(blank_files),
-                                    sigma = blank_sigma, censor = blank_censor,
-                                    conf = blank_conf)$upper
-    blank_hi[blank_k == 0L] <- -Inf
-
-    # Sample side: a strain that does not make a compound lacks it, so its non-detections
-    # are true absences and carry no information about the mean. Only the detecting
-    # replicates are used, uncorrected.
-    z_conf <- stats::qnorm(1 - (1 - blank_conf) / 2)
-    passes_blank <- rep(FALSE, n_features_pre)
-    for (s_i in seq_len(n_samples)) {
-      k_s <- Kmat[s_i, ]
-      lo <- M[s_i, ] - z_conf * blank_sigma / sqrt(pmax(k_s, 1L))
-      lo[k_s == 0L] <- -Inf
-      passes_blank <- passes_blank | (is.finite(lo) & lo > blank_hi)
-    }
-    keep_features <- keep_features & passes_blank
-    log_message(paste0("  Background subtraction: conf = ", blank_conf, " (",
-                       sum(passes_blank), " of ", n_features_pre,
-                       " features clear the blanks)"), step = "step3")
+  # Step 4 decides what to keep, so nothing is dropped here and the blanks ride along as
+  # their own row. Sample support is deferred too, or a feature only the blanks saw would
+  # be gone before Step 4 could weigh it.
+  keep_features <- rep(TRUE, n_features_pre)
+  if (has_blanks) {
+    M <- rbind(M, blank_xbar)
+    Kmat <- rbind(Kmat, blank_k)
+    rownames(M)[nrow(M)] <- blank_row_label
+    rownames(Kmat)[nrow(Kmat)] <- blank_row_label
   }
+  # master_mz travels with the parameters. Column names are character, so recovering the
+  # m/z from them costs a unit in the last place, and Step 4 must not perturb the vector.
+  saveRDS(list(blank_sigma = blank_sigma, blank_censor = blank_censor,
+               n_blank_files = length(blank_files), blank_conf = blank_conf,
+               blank_row_label = blank_row_label, has_blanks = has_blanks,
+               master_mz = master_mz, value_type = value_type),
+          background_params_path(output_path))
+  log_message(paste0("  Background parameters recorded for Step 4 (sigma = ",
+                     signif(blank_sigma, 4), ", censor = ", signif(blank_censor, 4),
+                     ", ", length(blank_files), " blanks kept as row \"",
+                     blank_row_label, "\")"), step = "step3")
   # Global reproducibility floor: drop features seen in fewer than
   # min_total_detected replicate-detections across the whole matrix (default 1 = off,
   # byte-identical to prior behaviour). Separate axis from the per-group min_detected.

@@ -1,5 +1,5 @@
 # Label given to the pooled blank row that Step 3 leaves in the matrix when the
-# subtraction is deferred to Step 4.
+# removal belongs to Step 4.
 blank_row_label <- "blank"
 
 #' Path of the background parameters file written beside a Step 3 matrix
@@ -36,28 +36,21 @@ ndetected_path_for <- function(matrix_path) {
 #' Where no blank detected the feature there is no evidence against it and no bar is set.
 #'
 #' @section The sample side:
-#' \code{"per_sample_plain"} is the rule that used to live in Step 3: each sample's mean is
-#' the ordinary mean of its detecting replicates, uncorrected, and a feature is kept if any
-#' single sample clears the bar. It reads a non-detection as a true absence.
-#'
-#' \code{"pooled_censored"} pools every sample well into one estimate and fits the same
-#' censored model used for the blanks, so non-detections are read as values below the
-#' cutoff on both sides. It needs \code{sample_wells}, because the pooling is over wells
-#' rather than over strain means.
+#' Every sample well is pooled into one estimate and fitted with the same censored model used
+#' for the blanks, so non-detections are read as values below the cutoff on both sides. The
+#' pooling is over wells rather than over strain means, which is why \code{sample_wells} is
+#' required.
 #'
 #' @param group_means Numeric matrix: groups by features, from Step 3.
 #' @param n_detected Integer matrix: detecting replicate counts, same shape.
 #' @param blank_row Integer or NA: row holding the pooled blanks.
 #' @param params List: the background parameters Step 3 measured.
-#' @param sample_rule Character: \code{"pooled_censored"} or \code{"per_sample_plain"}.
-#' @param sample_wells Matrix or NULL: replicate by feature lnSNR, needed by the pooled rule.
+#' @param sample_wells Matrix: replicate by feature lnSNR, pooled for the sample estimate.
 #' @param blank_conf Numeric or NULL: confidence level, defaulting to the one Step 3 used.
 #' @return Logical vector, one element per feature.
 #' @export
 filter_background <- function(group_means, n_detected, blank_row, params,
-                                sample_rule = c("pooled_censored", "per_sample_plain"),
                                 sample_wells = NULL, blank_conf = NULL) {
-  sample_rule <- match.arg(sample_rule)
   if (is.null(blank_conf)) blank_conf <- params$blank_conf
   n_features <- ncol(group_means)
   sample_rows <- setdiff(seq_len(nrow(group_means)), blank_row)
@@ -72,33 +65,49 @@ filter_background <- function(group_means, n_detected, blank_row, params,
                                   censor = params$blank_censor, conf = blank_conf)$upper
   blank_hi[n_detected[blank_row, ] == 0L] <- -Inf
 
-  if (identical(sample_rule, "per_sample_plain")) {
-    z_conf <- stats::qnorm(1 - (1 - blank_conf) / 2)
-    passes <- rep(FALSE, n_features)
-    for (s_i in sample_rows) {
-      k_s <- n_detected[s_i, ]
-      lo <- group_means[s_i, ] - z_conf * params$blank_sigma / sqrt(pmax(k_s, 1L))
-      lo[k_s == 0L] <- -Inf
-      passes <- passes | (is.finite(lo) & lo > blank_hi)
-    }
-  } else {
-    if (is.null(sample_wells))
-      stop("pooled_censored pools over wells, so it needs sample_wells")
-    n_wells <- Matrix::colSums(sample_wells > 0)
-    well_mean <- ifelse(n_wells > 0, Matrix::colSums(sample_wells) / n_wells, 0)
-    lo <- fit_censored_normal(n_wells, well_mean, n = nrow(sample_wells),
-                              sigma = params$blank_sigma, censor = params$blank_censor,
-                              conf = blank_conf)$lower
-    lo[n_wells == 0] <- -Inf
-    passes <- is.finite(lo) & lo > blank_hi
-  }
+  if (is.null(sample_wells))
+    stop("the sample estimate pools over wells, so it needs sample_wells")
+  n_wells <- Matrix::colSums(sample_wells > 0)
+  well_mean <- ifelse(n_wells > 0, Matrix::colSums(sample_wells) / n_wells, 0)
+  lo <- fit_censored_normal(n_wells, well_mean, n = nrow(sample_wells),
+                            sigma = params$blank_sigma, censor = params$blank_censor,
+                            conf = blank_conf)$lower
+  lo[n_wells == 0] <- -Inf
+  passes <- is.finite(lo) & lo > blank_hi
   keep & passes
+}
+
+#' Filter out features whose summed lnSNR across samples is too low
+#'
+#' The post-hoc intensity filter of Step 4, separated from the file handling so it can be
+#' tested and reused on matrices already in memory. Returns the keep mask rather than a
+#' subset matrix, so a caller can combine it with the other Step 4 operations before
+#' anything is dropped.
+#'
+#' A feature's evidence is the total lnSNR the samples report for it, so the statistic is
+#' the column sum rather than any single sample's value: a feature seen weakly in many
+#' samples and one seen strongly in a single sample are both retained, and a feature seen
+#' once and faintly is not. The threshold is given as an SNR and compared on the log scale,
+#' so a threshold of 1 gives \code{log(1) = 0} and keeps every feature carrying any signal
+#' at all. The default of zero gives \code{log(0) = -Inf} and disables the filter outright,
+#' which also keeps a feature whose samples sum to exactly zero.
+#'
+#' @param group_means Numeric matrix: groups by features, from Step 3.
+#' @param blank_row Integer or NA: row holding the pooled blanks, excluded from the sum.
+#' @param snr Numeric: the threshold as a raw SNR; a feature is kept when its summed lnSNR
+#'   across sample rows exceeds \code{log(snr)}. Zero disables the filter.
+#' @return Logical vector, one element per feature.
+#' @export
+filter_total_snr <- function(group_means, blank_row = NA_integer_, snr = 0) {
+  stopifnot(length(snr) == 1L, !is.na(snr), snr >= 0)
+  sample_rows <- setdiff(seq_len(nrow(group_means)), blank_row)
+  colSums(group_means[sample_rows, , drop = FALSE]) > log(snr)
 }
 
 #' Run Step 4: post-processing of the feature matrix
 #'
 #' Takes the matrix Step 3 built and removes what should not be reported. Step 3 must have
-#' been run with \code{defer_background = TRUE}, which leaves the pooled blanks in the
+#' left the pooled blanks in the
 #' matrix as their own row and records the measured sigma and censoring point alongside it.
 #'
 #' Four operations contribute to one keep mask, and nothing is dropped until all of them
@@ -110,7 +119,7 @@ filter_background <- function(group_means, n_detected, blank_row, params,
 #' searching the filtered matrix finds 21 polymer chains where the unfiltered one gives 183.
 #' The collapse then applies to whichever members survived.
 #'
-#' @param matrix_path Character: Step 3 matrix written with \code{defer_background = TRUE}.
+#' @param matrix_path Character: the Step 3 matrix.
 #' @param output_path Character: path for the processed matrix.
 #' @param background Logical: run the background filter. Default TRUE.
 #' @param deisotope,collapse_polymers,collapse_adducts Logical: keep one feature per
@@ -125,7 +134,6 @@ filter_background <- function(group_means, n_detected, blank_row, params,
 #'   \code{\link{find_isotope_envelopes}}: the shortest envelope kept, how far down the
 #'   intensity list a parent may sit, and the highest charge searched. Default 3, no cap,
 #'   and singly charged only.
-#' @param sample_rule Character: \code{"pooled_censored"} or \code{"per_sample_plain"}.
 #' @param replicate_matrix_path Character or NULL: replicate by feature matrix from Step 3,
 #'   required by \code{"pooled_censored"}.
 #' @param replicate_output_path Character or NULL: where to write the processed replicate
@@ -142,7 +150,6 @@ filter_feature_matrix <- function(matrix_path,
                                   collapse_polymers = FALSE,
                                   collapse_adducts = FALSE,
                                   drop_background_groups = FALSE,
-                                  sample_rule = c("pooled_censored", "per_sample_plain"),
                                   repeat_mass = 44.026215,
                                   adduct_masses = c("[M+Na]" = 22.989218,
                                                     "[M+NH4]" = 18.033823,
@@ -155,12 +162,12 @@ filter_feature_matrix <- function(matrix_path,
                                   replicate_output_path = NULL,
                                   centroid_output_path = NULL,
                                   keep_blank_row = FALSE,
-                                  blank_conf = NULL) {
-  sample_rule <- match.arg(sample_rule)
+                                  blank_conf = NULL,
+                                  snr = 0) {
   params_path <- background_params_path(matrix_path)
   if (!file.exists(params_path))
     stop("no background parameters beside ", matrix_path,
-         " -- run Step 3 with defer_background = TRUE")
+         " -- rebuild the Step 3 output")
   params <- readRDS(params_path)
 
   M <- as.matrix(readRDS(matrix_path))
@@ -195,13 +202,32 @@ filter_feature_matrix <- function(matrix_path,
     find_adduct_groups(master_mz, envelopes, adduct_masses, ppm = group_ppm) else list()
 
   if (background) {
-    if (identical(sample_rule, "pooled_censored") && is.null(wells))
-      stop("pooled_censored pools over wells, so it needs replicate_matrix_path")
-    keep_features <- filter_background(M, Kmat, blank_row, params, sample_rule,
+    if (is.null(wells))
+      stop("the background filter pools over wells, so it needs replicate_matrix_path")
+    # The censored model is fitted on the log scale, so the matrix must hold a per-replicate
+    # mean in lnSNR. Step 3 records which it wrote; outputs predating that record carry no
+    # value_type and are let through, there being nothing to check them against.
+    if (!is.null(params$value_type) &&
+        !params$value_type %in% c("mean_log_snr", "log_snr"))
+      stop("the background filter needs a per-replicate mean on the log scale, but this ",
+           "matrix holds \"", params$value_type, "\" -- rebuild Step 3 with ",
+           "output_value_type = \"mean_log_snr\"")
+    keep_features <- filter_background(M, Kmat, blank_row, params,
                                          sample_wells = wells, blank_conf = blank_conf)
-    log_message(paste0("  Background filter (", sample_rule, "): ",
+    log_message(paste0("  Background filter: ",
                        sum(keep_features), " of ", n_features_pre,
                        " features clear the blanks"), step = "step4")
+  }
+
+  # after the background filter, which is the order the parameter sweep used to choose the
+  # operating point: the ladder was scored on the blank_conf variants, not on the deferred
+  # Step 3 matrix
+  if (snr > 0) {
+    before <- sum(keep_features)
+    keep_features <- keep_features & filter_total_snr(M, blank_row, snr)
+    log_message(paste0("  Total lnSNR filter (snr ", snr, "): ",
+                       before - sum(keep_features), " further features removed"),
+                step = "step4")
   }
 
   # a group is one compound seen several times, so the background claiming any member is
