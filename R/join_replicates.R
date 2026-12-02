@@ -22,7 +22,9 @@
 #'     \item{mz}{Numeric: cluster centre m/z values.}
 #'     \item{total_log_snr}{Numeric: total log SNR per cluster (sum across replicates).}
 #'     \item{prob}{Numeric: detection probability (0-1).}
-#'     \item{log_snr}{Numeric: mean log SNR across detecting replicates.}
+#'     \item{log_snr}{Numeric: mean across detecting replicates of each replicate's
+#'       log summed SNR. Within one replicate the peaks of a cluster add as SNRs, so that
+#'       replicate contributes \code{log(sum(exp(log_snr)))}, not the sum of the logs.}
 #'     \item{n_detected}{Integer: K (replicates that detected this feature).}
 #'     \item{n_replicates}{Integer: N (total replicates).}
 #'   }
@@ -118,7 +120,17 @@ join_replicates <- function(mz_list, log_snr_list,
   ##############################
   # Per-replicate log SNR contributions (vectorized)
   ##############################
-  rep_log_snrs_dt <- dt[, .(rep_log_snr = sum(log_snr)), by = .(cluster, rep_id)]
+  # One replicate can contribute several Step 1 peaks to the same cluster. Their SNRs add;
+  # their logs do not, since log(a) + log(b) = log(a * b). Summing the logs multiplied the
+  # SNRs instead, so three peaks near log SNR 3 emerged at 9 rather than at log(3 * e^3) =
+  # 4.1. The per-group maximum is factored out so exp() cannot overflow on a large log SNR.
+  # Written as separate max() and sum() so both run through data.table's GForce path; the
+  # same arithmetic inside one anonymous function is an order of magnitude slower.
+  lse_dt <- dt[, .(cluster, rep_id, log_snr)]
+  lse_dt[, mx := max(log_snr), by = .(cluster, rep_id)]
+  lse_dt[, w := exp(log_snr - mx)]
+  rep_log_snrs_dt <- lse_dt[, .(sw = sum(w), mx = max(mx)), by = .(cluster, rep_id)]
+  rep_log_snrs_dt[, `:=`(rep_log_snr = mx + log(sw), sw = NULL, mx = NULL)]
   log_snr_dt  <- rep_log_snrs_dt[rep_log_snr > 0,
                              .(log_snr = mean(rep_log_snr)),
                              by = cluster]
@@ -171,25 +183,42 @@ join_replicates <- function(mz_list, log_snr_list,
   )
 }
 
-# Fit 5-parameter logistic model on K/N vs log SNR
-# Uses fraction where ALL N reps detect (≈ p^N), takes Nth root to estimate p
+# Fit the 5-parameter logistic model for p, the probability that any one replicate detects
+# a feature, against log SNR.
+#
+# A feature reaches this function only because some replicate detected it, so K is observed
+# conditional on K >= 1 and follows a zero-truncated binomial:
+#   P(K = k | K >= 1) = C(N,k) p^k (1-p)^(N-k) / (1 - (1-p)^N),  k = 1..N
+# with mean E[K | K >= 1] = N p / (1 - (1-p)^N). Within each log SNR bin p is recovered by
+# solving that expression for the observed mean count. The denominator is the probability of
+# detection in at least one replicate; without it the mean of K/N estimates p/(1-(1-p)^N)
+# rather than p, which overstates the detection probability four-fold at the lowest log SNR
+# in the SubTap data. An earlier version instead took the Nth root of the fraction of
+# features detected in all N replicates, which estimates p correctly under independence but
+# is likewise uncorrected for the truncation, and discards every partially detected feature.
+solve_truncated_p <- function(k_mean, n_reps) {
+  if (!is.finite(k_mean) || k_mean <= 1) return(0)
+  if (k_mean >= n_reps) return(1)
+  f <- function(p) n_reps * p / (1 - (1 - p)^n_reps) - k_mean
+  tryCatch(stats::uniroot(f, c(1e-9, 1 - 1e-12))$root, error = function(e) k_mean / n_reps)
+}
+
 fit_detection_logistic <- function(log_snr, frac_detected, n_reps,
                                    bin_probs = seq(0.05, 0.99, 0.05)) {
-  
   breaks <- c(0, quantile(log_snr, bin_probs))
   bins <- .bincode(log_snr, c(breaks, Inf))
   x <- tapply(log_snr, bins, mean)
-  all_detected <- as.numeric(frac_detected == 1)
-  y <- tapply(all_detected, bins, mean)
-  
+  k_mean <- tapply(frac_detected * n_reps, bins, mean)
+  y <- vapply(k_mean, solve_truncated_p, numeric(1), n_reps = n_reps)
+
   prob_fn <- function(p, x) {
     ((1 / (1 + p[1] * x^(-p[2])))^p[3]) / (1 + p[4] * x^(-p[5]))
   }
   sse <- function(p) {
     Y <- prob_fn(p, x)
-    sum((y^(1 / n_reps) - Y)^2)
+    sum((y - Y)^2)
   }
-  
+
   fit <- optim(c(10, 4, 10, 2, 1), sse,
                method = "L-BFGS-B", lower = 0, upper = 1000)
 

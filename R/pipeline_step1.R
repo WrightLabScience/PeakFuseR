@@ -119,6 +119,11 @@ call_peaks <- function(input_path = NULL,
   if (length(mz_starts) != length(scan_widths)) {
     stop("mz_starts and scan_widths must be of the same length")
   }
+  # Resolve the legacy spelling here, not only in cluster_scan_windows(): the branch below
+  # routes on this value, so "global" compared unequal to "per_file" and fell through to the
+  # per-window path, silently fitting coefficients per subset when one whole-file fit was
+  # asked for. "per_subset" was unaffected, its correct destination being that same branch.
+  coef_mode <- resolve_coef_mode(coef_mode)
   if (!is.numeric(snr_threshold) || snr_threshold < 0 || length(snr_threshold) != 1) stop("snr_threshold must be a non-negative number.")
   if (!is.numeric(collapse_ppm) || collapse_ppm < 0) stop("collapse_ppm must be a non-negative number (default: 3).")
   if (!is.numeric(var_percentile) || length(var_percentile) != 1L ||

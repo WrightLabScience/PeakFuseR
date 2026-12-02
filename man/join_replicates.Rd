@@ -55,7 +55,9 @@ A list with:
 \item{mz}{Numeric: cluster centre m/z values.}
 \item{total_log_snr}{Numeric: total log SNR per cluster (sum across replicates).}
 \item{prob}{Numeric: detection probability (0-1).}
-\item{log_snr}{Numeric: mean log SNR across detecting replicates.}
+\item{log_snr}{Numeric: mean across detecting replicates of each replicate's
+log summed SNR. Within one replicate the peaks of a cluster add as SNRs, so that
+replicate contributes \code{log(sum(exp(log_snr)))}, not the sum of the logs.}
 \item{n_detected}{Integer: K (replicates that detected this feature).}
 \item{n_replicates}{Integer: N (total replicates).}
 }
