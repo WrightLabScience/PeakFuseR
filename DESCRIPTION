@@ -4,8 +4,6 @@ Version: 1.1.2
 Authors@R:
     person("Nishant", "Panicker", role = c("aut", "cre"),
            email = "nishant.panicker@pitt.edu")
-Author: Nishant Panicker [aut, cre]
-Maintainer: Nishant Panicker <nishant.panicker@pitt.edu>
 Description: A pipeline for processing direct infusion mass spectrometry (DIMS) data using Gaussian-model based clustering. Performs per-file peak calling, ringing artifact removal, inter-sample calibration and quality control, and sample alignment into a sparse sample-by-feature matrix. The package was designed for exometabolomics data acquired via liquid extraction surface analysis (LESA) on QExactive Plus instruments.
 License: MIT + file LICENSE
 Encoding: UTF-8

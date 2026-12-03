@@ -139,9 +139,9 @@
 
 # PeakFuseR 1.0.0
 
-First release under the PeakFuseR name. The version restarts at 1.0.0 for publication; it
-continues directly from Nimbus 4.2.0, whose entries are kept below, so a run recorded as
-Nimbus 4.x is a predecessor of this release and not a separate lineage.
+First release under the PeakFuseR name, and the first intended for publication. It
+continues directly from the 0.0.x entries below, which are the same codebase under its
+earlier names.
 
 ## Background subtraction moves to Step 4
 
@@ -173,7 +173,12 @@ Nimbus 4.x is a predecessor of this release and not a separate lineage.
   `osg/build_peakfuser_library.sh`. Scripts that load the source tree with
   `devtools::load_all()` were unaffected either way.
 
-# PeakFuseR 4.2.0
+Everything below predates the PeakFuseR name. These releases were made as `pipelinev5` and
+then as `Nimbus`, each with its own numbering, and are renumbered here as 0.0.x in
+chronological order so the history reads as one lineage. The entry text is left as written at
+the time, so the old names still appear in it.
+
+# PeakFuseR 0.0.17
 
 ## Step 2 QC
 
@@ -213,7 +218,7 @@ Nimbus 4.x is a predecessor of this release and not a separate lineage.
 
   Single-sweep geometries are unaffected, since the multiplier is 1.
 
-# Nimbus 4.0.0
+# PeakFuseR 0.0.16
 
 Breaking release. The package is now named Nimbus; the blank filter, several
 function and parameter names, and the behaviour of an invalid `metric` have all
@@ -285,7 +290,7 @@ and its `blank_sigma`.
   rather than filtering better. Compare feature lists at matched size.
 
 
-# pipelinev5 2.8.0
+# PeakFuseR 0.0.15
 
 ## Major changes
 
@@ -322,20 +327,20 @@ and its `blank_sigma`.
 * Test suite brought back in sync with the current API (renamed
   arguments/returns, refreshed fixtures); all 150 tests pass.
 
-# pipelinev5 2.7.0
+# PeakFuseR 0.0.14
 
 ## Major changes
 
 * Correction in `gmm_fit.R` to `nParams = ndim * store_distinct_clusters[1:current_iteration]` to accurately set the number of free
 parameters for information criterion derivation
 
-# pipelinev5 2.6.1
+# PeakFuseR 0.0.13
 
 ## Major changes
 
 * New switch argument to output fraction_detected as an output type of the final Step 3 matrix.
 
-# pipelinev5 2.6.0
+# PeakFuseR 0.0.12
 
 ## Major changes (experimental)
 
@@ -343,13 +348,13 @@ parameters for information criterion derivation
 are derived from K-grouping where K is influenced by the number of strains a particular feature is seen in. Accessible via `initialize_var_coefs_cross_sample`.
 * Parallelized version of the `find_true_centroids` function to speed-up merging of samples into feature matrix, accessible via `find_true_centroids_parallel`.
 
-# pipelinev5 2.5.0
+# PeakFuseR 0.0.11
 
 ## Major changes
 
 * log(SNR) weighted mz taken when aggregating the mean per cluster before ringing detection, or after if `enable_ringing_filter = FALSE`.
 
-# pipelinev5 2.4.0
+# PeakFuseR 0.0.10
 
 ## Major changes
 
@@ -358,7 +363,7 @@ are derived from K-grouping where K is influenced by the number of strains a par
 * SNR threshold filter is applied to RAW data prior to any processing, although the model variance estimation (for coef_mode == "global") happens on the unfiltered dataset.
 * Fixed some inaccuracies in the log messages being provided.
 
-# pipelinev5 2.3.0
+# PeakFuseR 0.0.9
 
 ## Major changes
 
@@ -367,13 +372,13 @@ are derived from K-grouping where K is influenced by the number of strains a par
   built from `build_global_reference()`.
 * Added `min_fraction` filter in `run_step1()`.
 
-# pipelinev5 2.2.2
+# PeakFuseR 0.0.8
 
 ## Major changes
 
 * Fixed some bugs in `run_step1` output metrics.
 
-# pipelinev5 2.2.1
+# PeakFuseR 0.0.7
 
 ## Major changes
 
@@ -381,7 +386,7 @@ are derived from K-grouping where K is influenced by the number of strains a par
 * `run_step1()` is now able to take either an `input_path` or `input_data` from memory.
 * Other housekeeping issues fixed.
 
-# pipelinev5 2.2.0
+# PeakFuseR 0.0.6
 
 ## Major changes
 
@@ -407,14 +412,14 @@ are derived from K-grouping where K is influenced by the number of strains a par
 * Updated `ringing_filter.R` script to use `log_snr` instead of `snr`.
 * Updated `utils.R` script to use `log_snr` instead of `snr`.
 
-# pipelinev5 2.1.2
+# PeakFuseR 0.0.5
 
 ## Major changes
 
 * Added plotting capacity for logistic fit while computing `join_replicates()`.
 * Label inaccuracy `log_intensity` when the true label should be `total_log_snr`. Fixed.
 
-# pipelinev5 2.1.1
+# PeakFuseR 0.0.4
 
 ## Major changes
 
@@ -422,7 +427,7 @@ are derived from K-grouping where K is influenced by the number of strains a par
 * Added `collapse_clusters` argument for `detect_ringing_constellations()`, to choose whether to collapse mz and snr 
   by cluster means prior to detecting ringing constellations, or to leave all data points in.
 
-# pipelinev5 2.1.0
+# PeakFuseR 0.0.3
 
 ## Major changes
 
@@ -431,7 +436,7 @@ are derived from K-grouping where K is influenced by the number of strains a par
 * `join_replicates()` per-replicate SNR contributions for loop vectorized using
   `data.table` for faster computation.
 
-# pipelinev5 2.0.0
+# PeakFuseR 0.0.2
 
 ## Major changes
 
@@ -460,7 +465,7 @@ validation at sigma_ppm ∈ {1, 2, 4} confirms ppm-multiplicative correction
 recovers ground truth to ~0.0001 ppm precision while Da-additive degrades
 steadily with shift magnitude.
 
-# pipelinev5 1.1.0
+# PeakFuseR 0.0.1
 
 ## New features
 
