@@ -11,7 +11,7 @@ decide cluster assignments.
 
 ```r
 # install.packages("remotes")
-remotes::install_github("<user>/PeakFuseR")
+remotes::install_github("nishantp28/PeakFuseR")
 ```
 
 Depends on `data.table` and `Matrix`.
