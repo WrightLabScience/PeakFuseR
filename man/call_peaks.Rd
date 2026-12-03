@@ -11,9 +11,9 @@ call_peaks(
   scan_widths,
   sigma_multiplier = c(1, 1),
   metric = "BIC",
-  min_fraction = 0,
-  snr_threshold = 1,
-  collapse_ppm = 3,
+  min_fraction = 0.15,
+  snr_threshold = 0,
+  collapse_ppm = 5,
   var_percentile = 95,
   enable_ringing_filter = TRUE,
   coef_mode = "per_file",
@@ -45,10 +45,12 @@ call_peaks(
 
 \item{input_data}{Data frame or data.table object: in-memory dataset}
 
-\item{mz_starts}{Integer vector of the full_scan m/z starts for the SIM windows}
+\item{mz_starts}{Numeric vector: the instrument acquisition geometry, giving the
+starting m/z of each SIM window in acquisition order.}
 
-\item{scan_widths}{Integer vector of the same length as \code{mz_starts} indicating the
-width of each SIM full_scan}
+\item{scan_widths}{Numeric vector of the same length as \code{mz_starts}: the width of
+each SIM window, in the same order. Adjacent windows are normally acquired with a
+deliberate overlap so the spectrum can be stitched together without gaps.}
 
 \item{sigma_multiplier}{Numeric vector of length 2 representing multipliers for the
 model standard deviations for likelihood estimation during Gaussian clustering}
@@ -56,22 +58,29 @@ model standard deviations for likelihood estimation during Gaussian clustering}
 \item{metric}{Character information criterion metric for model likelihood evaluation
 default BIC, but can also use AIC or AICc.}
 
-\item{min_fraction}{Numeric between 0 and 1: Minimum fraction of replicate scans a cluster has to
-span in order for it to be retained after Gaussian clustering}
+\item{min_fraction}{Numeric between 0 and 1: the scan occurrence filter. Ions that can
+be assigned with confidence to a peak recur across the replicate scans of a window, so
+a cluster detected in too few of them is removed. Default 0.15; zero disables the
+filter. Enabling it retains fewer peaks but ensures their replicability.}
 
-\item{snr_threshold}{Numeric: minimum SNR per data point applied prior to Gaussian clustering.
-Default 0 (no SNR filter). Note that \code{initialize_var_coefs_fast} still fits the standard deviation model
-on the unfiltered data, so the standard deviation values remain unchanged by this threshold.}
+\item{snr_threshold}{Numeric: minimum SNR applied to the input data points before
+clustering. Default 0, which disables it. Note that \code{initialize_var_coefs_fast}
+still fits the standard deviation model on the unfiltered data, so the standard
+deviation values are unchanged by this threshold.}
 
-\item{collapse_ppm}{Numeric: PPM threshold used for collapsing peaks at the very end of Step 1
-Default 3. If set to 0, the collapse step at the end is bypassed.}
+\item{collapse_ppm}{Numeric: mass tolerance in ppm for the final collapse, which merges
+cluster centres still within it after clustering and ringing removal. This reconciles
+features offset in lnSNR that correspond to the same m/z feature. Default 5; zero
+bypasses the collapse. Collapsing applies only in Step 1, where clustering is in two
+dimensions (m/z and lnSNR) rather than one.}
 
 \item{var_percentile}{Numeric: percentile of the per-window relative standard
 deviation distribution, passed to
 \code{\link{initialize_var_coefs_fast}}. Default 95.}
 
 \item{enable_ringing_filter}{Logical: if TRUE (default), run \code{detect_ringing}
-to flag and remove ringing artifact clusters prior to the final collapse step. If FALSE, skip the filter
+before the final collapse and discard the flagged satellite peaks, retaining their
+parents. If FALSE, skip the filter.
 entirely; per-cluster aggregation is retained so downstream collapse works as usual.}
 
 \item{coef_mode}{Character: one of "per_file" (default), "per_window" or "user".

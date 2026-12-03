@@ -46,7 +46,10 @@ ndetected_path_for <- function(matrix_path) {
 #' @param blank_row Integer or NA: row holding the pooled blanks.
 #' @param params List: the background parameters Step 3 measured.
 #' @param sample_wells Matrix: replicate by feature lnSNR, pooled for the sample estimate.
-#' @param blank_conf Numeric or NULL: confidence level, defaulting to the one Step 3 used.
+#' @param blank_conf Numeric or NULL: confidence level of the two intervals compared,
+#'   defaulting to the one Step 3 used. A feature shared by blanks and samples is retained
+#'   when the lower bound of the interval for the pooled samples exceeds the upper bound of
+#'   the interval for the pooled blanks.
 #' @return Logical vector, one element per feature.
 #' @export
 filter_background <- function(group_means, n_detected, blank_row, params,

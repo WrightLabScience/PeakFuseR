@@ -50,8 +50,8 @@ stems <- rownames(ids)
 ##############################
 # Step 1: call peaks in each file
 ##############################
-# Each file is clustered independently in m/z x lnSNR. After the ringing filter runs,
-# collapse_ppm merges cluster centres that fall within 3 ppm of one another.
+# Each file is clustered independently in m/z x lnSNR. Defaults are used throughout: the
+# scan occurrence filter at 0.15, the ringing filter on, and a 5 ppm final collapse.
 cat("Step 1: calling peaks in", length(stems), "files\n")
 for (s in stems) {
   dst <- file.path(out_d, "step1", paste0(s, "_step1.RDS"))
@@ -59,10 +59,6 @@ for (s in stems) {
   r <- call_peaks(input_path    = file.path(data_d, paste0(s, ".csv.gz")),
                   mz_starts     = mz_starts,
                   scan_widths   = scan_widths,
-                  collapse_ppm  = 3,
-                  snr_threshold = 1,
-                  min_fraction  = 0,
-                  enable_ringing_filter = TRUE,
                   coef_mode     = "per_window",
                   output_path   = dst)
   cat("  ", s, ":", format(length(r$mz), big.mark = ","), "peaks\n")
@@ -89,8 +85,7 @@ calibrate_files(input_dir       = file.path(out_d, "step1"),
                 output_path     = qc_path,
                 blanks_dir      = blank_dir,
                 file_suffix     = "_step1",
-                calibration_ppm = 1,
-                min_peaks       = 2000)   # lowered: this subset spans 2 windows, not 12
+                min_peaks       = 1000)   # lowered: see examples/README.md
 qc <- fread(qc_path)
 cat("  ", sum(qc$passes_qc), "of", nrow(qc), "files passed QC\n")
 cat("   ppm shifts:", paste(sprintf("%+.2f", qc$ppm_shift), collapse = ", "), "\n")

@@ -13,7 +13,7 @@ calibrate_files(
   top_n_peaks = 1000,
   min_frequency_fraction = 0.1,
   reference_window_size = 0.2,
-  calibration_ppm = 1,
+  calibration_ppm = 5,
   top_calibration_peaks = 1000,
   min_replicates = 2,
   min_calibration_matches = 0.1,

@@ -41,9 +41,17 @@
 #'
 #' @param qc_path Character: path to the QC CSV from Step 2.
 #' @param output_path Character: path for the output sparse matrix RDS.
-#' @param output_value_type Character: matrix value type -- "mean_log_snr" (default; mean log SNR
-#'   across detecting replicates), "probability", "total_log_snr", or "fraction". "log_snr" aliases "mean_log_snr".
-#' @param min_replicate_peak_frac,min_total_detected Reproducibility floors.
+#' @param output_value_type Character: the summarised value stored per sample and feature,
+#'   one of "mean_log_snr" (default; the average lnSNR across the replicates that detected
+#'   the feature), "total_log_snr" (the lnSNR summed over all replicates), "probability"
+#'   (the fitted detection probability) or "fraction" (the fraction of replicates in which
+#'   the feature was detected). "log_snr" aliases "mean_log_snr".
+#' @param min_replicate_peak_frac Numeric: a replicate is kept when its peak count reaches
+#'   this proportion of the median peak count across the dataset. Default 0.2. Far fewer
+#'   peaks than the others likely reflects a failed injection or strong ion suppression in
+#'   that sample.
+#' @param min_total_detected Integer: the smallest detecting-replicate count, summed over
+#'   the matrix rows, that a feature must reach to be kept.
 #' @param cross_sample_coef_fallback Numeric: relative m/z SD used when both the
 #'   cross-sample and pooled-m/z estimates fail. Default 5e-6 (5 ppm).
 #' @param blank_conf Numeric: confidence level for both intervals. Default 0.95.
@@ -147,6 +155,16 @@ build_feature_matrix <- function(qc_path,
                        mass_shifts = lapply(mass_shifts, head, max_replicates),
                        n_reps = max_replicates)]
   }
+
+  # Without a surviving pair there is nothing to estimate cross-sample m/z dispersion from,
+  # and the failure surfaces much later as an opaque error out of the variance model. The
+  # usual cause is a QC gate too strict for the dataset, so name the gates here.
+  if (nrow(sample_groups) == 0L)
+    stop("no sample group has at least ", min_quality_replicates, " replicates passing QC, ",
+         "so there is nothing to join.\n  Of ", nrow(qc), " rows in the QC table, ",
+         sum(qc$passes_qc), " passed. Check Step 2's gates (min_peaks, ",
+         "min_calibration_matches, ppm_shift_threshold) and min_quality_replicates here.",
+         call. = FALSE)
 
   log_message(paste("Joining", nrow(sample_groups), "strain pairs"),
               step = "step3")

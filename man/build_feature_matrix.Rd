@@ -41,8 +41,11 @@ the work when only the group matrix is wanted. Default TRUE.}
 
 \item{nCores}{Integer: Number of cores for parallel processing (Default 1, sequential)}
 
-\item{output_value_type}{Character: matrix value type -- "mean_log_snr" (default; mean log SNR
-across detecting replicates), "probability", "total_log_snr", or "fraction". "log_snr" aliases "mean_log_snr".}
+\item{output_value_type}{Character: the summarised value stored per sample and feature,
+one of "mean_log_snr" (default; the average lnSNR across the replicates that detected
+the feature), "total_log_snr" (the lnSNR summed over all replicates), "probability"
+(the fitted detection probability) or "fraction" (the fraction of replicates in which
+the feature was detected). "log_snr" aliases "mean_log_snr".}
 
 \item{blank_conf}{Numeric: confidence level for both intervals. Default 0.95.
 The pooled blanks travel with the matrix as their own row, no feature is dropped, and
@@ -53,7 +56,13 @@ behaviour of subtracting in this step.}
 \item{cross_sample_coef_fallback}{Numeric: relative m/z SD used when both the
 cross-sample and pooled-m/z estimates fail. Default 5e-6 (5 ppm).}
 
-\item{min_replicate_peak_frac, min_total_detected}{Reproducibility floors.}
+\item{min_replicate_peak_frac}{Numeric: a replicate is kept when its peak count reaches
+this proportion of the median peak count across the dataset. Default 0.2. Far fewer
+peaks than the others likely reflects a failed injection or strong ion suppression in
+that sample.}
+
+\item{min_total_detected}{Integer: the smallest detecting-replicate count, summed over
+the matrix rows, that a feature must reach to be kept.}
 
 \item{join_window_size, min_quality_replicates, max_replicates, min_detected}{Replicate-joining parameters (see \code{join_replicates}); \code{max_replicates = Inf} keeps all replicates.}
 

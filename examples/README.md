@@ -26,14 +26,14 @@ simulated ones.
 
 ## What to expect
 
-About **two and a half minutes** end to end on a modern laptop, most of it Step 1.
+About **two minutes** end to end on a modern laptop, most of it Step 1.
 
 ```
-Step 1: 7,164 - 8,745 peaks per file
+Step 1: 1,449 - 2,346 peaks per file
 Step 2: 8 of 8 files passed QC
-        ppm shifts: +0.01, -0.02, +0.41, +0.03, +0.19, +0.03, -0.22, -0.05
-Step 3: 3 rows x 24,988 features      (two strains and the blank row)
-Step 4: 2 rows x 14,773 features      (blank row consumed, ~41% removed as background)
+        ppm shifts: -0.06, -0.12, +0.38, -0.04, +0.14, -0.03, -0.27, -0.16
+Step 3: 3 rows x 5,061 features       (two strains and the blank row)
+Step 4: 2 rows x 2,571 features       (blank row consumed, ~49% removed as background)
 ```
 
 Step 1 caches its output, so re-running skips files that are already done. Delete the output
@@ -41,9 +41,13 @@ directory to start over.
 
 ## Two things you will see
 
-**`min_peaks = 2000`.** Step 2's QC gate rejects files with too few peaks. The default, 5000,
-suits a full twelve-window acquisition; this subset spans two windows and would fail on peak
-count alone. Do not carry this value into a real analysis.
+**`min_peaks = 1000`.** Step 2's QC gate rejects files with too few peaks, and its default of
+5000 suits a full twelve-window acquisition. Two things push this subset below that: it spans
+two windows rather than twelve, and the scan occurrence filter (`min_fraction = 0.15`, on by
+default) keeps only clusters that recur across a window's replicate scans, which is most of
+the reduction from the raw peak count. Every file here lands between 1,449 and 2,346 peaks, so
+the default gate would reject all eight. This is the one parameter the example overrides; do
+not carry it into a real analysis.
 
 **`No clean cross-sample groups found`.** Step 3 estimates cross-sample mass dispersion from
 features that appear in several samples. Two strains do not give it much to work with, so it

@@ -7,7 +7,7 @@
 detect_ringing(
   clustered_features,
   high_log_snr_quantile_thresh = 0.7,
-  min_abs_log_snr = 7,
+  min_abs_log_snr = 5,
   neighborhood_ppm = 200,
   min_neighbors = 2,
   log_snr_diff_threshold = 1.6,
@@ -31,8 +31,9 @@ mean log SNR above which a cluster is a core candidate.}
 
 \item{min_abs_log_snr}{Numeric: minimum absolute log(SNR) for a core candidate.}
 
-\item{neighborhood_ppm}{Numeric: half-width of the neighbourhood in ppm.
-Doubled for very high log SNR cores (>8).}
+\item{neighborhood_ppm}{Numeric: half-width of the neighbourhood in ppm. Widened by
+\code{wide_core_factor} for cores above \code{wide_core_log_snr}, so the default 200
+becomes 300 ppm for a core whose log SNR exceeds 7.}
 
 \item{min_neighbors}{Integer: minimum number of neighbours to flag a core.}
 

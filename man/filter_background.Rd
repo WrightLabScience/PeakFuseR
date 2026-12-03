@@ -24,7 +24,10 @@ filter_background(
 
 \item{sample_wells}{Matrix: replicate by feature lnSNR, pooled for the sample estimate.}
 
-\item{blank_conf}{Numeric or NULL: confidence level, defaulting to the one Step 3 used.}
+\item{blank_conf}{Numeric or NULL: confidence level of the two intervals compared,
+defaulting to the one Step 3 used. A feature shared by blanks and samples is retained
+when the lower bound of the interval for the pooled samples exceeds the upper bound of
+the interval for the pooled blanks.}
 }
 \value{
 Logical vector, one element per feature.

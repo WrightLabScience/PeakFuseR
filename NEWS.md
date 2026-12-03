@@ -1,5 +1,29 @@
 # PeakFuseR 1.1.2
 
+## Defaults now match the published method
+
+* Four defaults differed from the values the manuscript describes, because the manuscript
+  states the operating point chosen by parameter optimization. The defaults are moved to
+  those values so a run with no arguments reproduces the published behaviour:
+  `collapse_ppm` 3 to **5**, `min_fraction` 0 to **0.15**, `snr_threshold` 1 to **0**
+  (disabled, which its own documentation already claimed), and `calibration_ppm` 1 to **5**.
+
+  `min_fraction` is the consequential one: the filter is gated on `min_fraction > 0`, so the
+  old default skipped the scan occurrence filter altogether. It is now active, and a Step 1
+  run keeps materially fewer peaks than before -- the replicable ones.
+
+* `detect_ringing()` defaulted `min_abs_log_snr` to 7 while `call_peaks()` passed 5, so the
+  documented default was never the one in effect and every published analysis ran at 5. Both
+  are now 5. Its `neighborhood_ppm` documentation also claimed the neighbourhood was
+  "doubled for very high log SNR cores (>8)"; the code widens it by `wide_core_factor` above
+  `wide_core_log_snr`, so 200 ppm becomes 300 above log SNR 7.
+
+* **Step 3 stops with an explanation when no sample group survives QC.** It previously
+  reached the cross-sample variance model with nothing to fit and failed there with
+  `'data' must be of a vector type, was 'NULL'`, which says nothing about the cause. The new
+  message reports how many QC rows passed and names the gates to look at. This is the
+  failure any over-strict QC setting produces, and it came up three times in testing.
+
 ## Step 2 no longer scores replicate agreement
 
 * The QC table loses its `qc_metric` and `qc_score` columns, and `calibrate_files()` loses
