@@ -78,14 +78,14 @@ find_true_centroids <- function(mz_vec, prob_vec,
 #'   \code{\link{find_true_centroids}}; if TRUE the return is the same
 #'   \code{list(centroids, assigned)} shape, with globally-unique
 #'   \code{feature} IDs and \code{orig_index} indexing \code{mz_vec}.
-#' @return If \code{return_assignments = FALSE} (default), a \code{data.table}
-#'   of \code{mz}, \code{score} sorted by \code{mz}. If TRUE, a
-#'   \code{list(centroids, assigned)} as in \code{\link{find_true_centroids}}.
 #' @param band_buffer_window_mult Numeric: \code{band_buffer} must exceed this multiple
 #'   of \code{window_size}, so each band sees the neighbours an unbanded fit would have.
 #'   Default 4.
 #' @param band_buffer_pad Numeric: padding added when \code{band_buffer} has to be raised
 #'   to satisfy that rule. Default 0.2.
+#' @return If \code{return_assignments = FALSE} (default), a \code{data.table}
+#'   of \code{mz}, \code{score} sorted by \code{mz}. If TRUE, a
+#'   \code{list(centroids, assigned)} as in \code{\link{find_true_centroids}}.
 #' @export
 find_true_centroids_parallel <- function(mz_vec, prob_vec,
                                          model_coef_mz = NULL,

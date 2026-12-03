@@ -12,6 +12,14 @@
 #' @param mz_penalty Numeric: penalty weight for the m/z axis in cluster search.
 #' @param n_dist Integer: number of nearest cluster pairs to evaluate per iteration.
 #' @param plot_iter Logical: currently unused, reserved for future plotting.
+#' @param k_neighbors Integer: how many nearest clusters are considered as merge
+#'   candidates on each iteration. Default 20.
+#' @param keep_all_assignments Logical: retain the cluster assignment from every
+#'   merge iteration rather than only the criterion-optimal one. Costs O(n^2)
+#'   memory and is only needed for diagnostics; the fit is unaffected.
+#' @param metric Character or function: the information criterion used to choose the
+#'   number of components -- "AIC", "BIC" or "AICc" -- or a function computing one from the
+#'   log-likelihood, parameter count and observation count. Default "BIC".
 #' @return A list with:
 #'   \describe{
 #'     \item{m}{Final GMM state list.}
@@ -21,14 +29,6 @@
 #'     \item{BICs}{BIC values at each step.}
 #'   }
 #' @export
-#' @param k_neighbors Integer: how many nearest clusters are considered as merge
-#' @param keep_all_assignments Logical: retain the cluster assignment from every
-#'   merge iteration rather than only the criterion-optimal one. Costs O(n^2)
-#'   memory and is only needed for diagnostics; the fit is unaffected.
-#'   candidates on each iteration. Default 20.
-#' @param metric Character or function: the information criterion used to choose the
-#'   number of components -- "AIC", "BIC" or "AICc" -- or a function computing one from the
-#'   log-likelihood, parameter count and observation count. Default "BIC".
 model.fit_fast <- function(x, model_coefs, sigma_multiplier, mz_penalty,
                            n_dist = 10, plot_iter = FALSE, metric = "BIC",
                            k_neighbors = 20L, keep_all_assignments = FALSE) {

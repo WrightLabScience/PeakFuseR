@@ -19,6 +19,13 @@
 #' @param ringing_min_abs_log_snr Numeric: Log(SNR) values above which to check for ringing candidates (default 5)
 #' @param ringing_neighborhood_ppm Numeric: PPM neighborhood of ringing candidates to check, relaxed from
 #'  typical utilization of the `detect_ringing()` function because in a global dataset the spread is wider (default 1000)
+#' @param min_features_logistic Integer: the logistic model is only fitted when at least
+#'   this many features are present; below it \code{prob} falls back to raw K/N. Default 20.
+#' @param logistic_bin_probs Numeric: quantile grid used to bin log SNR when fitting the
+#'   detection model. Default \code{seq(0.05, 0.99, 0.05)}.
+#' @param return_replicate_matrix Logical: if TRUE, also return
+#'   \code{rep_log_snr_matrix}, giving each emitted feature's lnSNR in each replicate that
+#'   detected it. Default FALSE.
 #' @return A list with:
 #'   \describe{
 #'     \item{mz}{Numeric: cluster centre m/z values.}
@@ -31,13 +38,6 @@
 #'     \item{n_replicates}{Integer: N (total replicates).}
 #'   }
 #' @export
-#' @param min_features_logistic Integer: the logistic model is only fitted when at least
-#'   this many features are present; below it \code{prob} falls back to raw K/N. Default 20.
-#' @param logistic_bin_probs Numeric: quantile grid used to bin log SNR when fitting the
-#'   detection model. Default \code{seq(0.05, 0.99, 0.05)}.
-#' @param return_replicate_matrix Logical: if TRUE, also return
-#'   \code{rep_log_snr_matrix}, giving each emitted feature's lnSNR in each replicate that
-#'   detected it. Default FALSE.
 join_replicates <- function(mz_list, log_snr_list,
                             model_coef_mz = NULL,
                             fit_detection_probability = FALSE,

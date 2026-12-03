@@ -35,12 +35,12 @@ Length 1 for 1D, length 2 for 2D.}
 number of components -- "AIC", "BIC" or "AICc" -- or a function computing one from the
 log-likelihood, parameter count and observation count. Default "BIC".}
 
-\item{k_neighbors}{Integer: how many nearest clusters are considered as merge}
+\item{k_neighbors}{Integer: how many nearest clusters are considered as merge
+candidates on each iteration. Default 20.}
 
 \item{keep_all_assignments}{Logical: retain the cluster assignment from every
 merge iteration rather than only the criterion-optimal one. Costs O(n^2)
-memory and is only needed for diagnostics; the fit is unaffected.
-candidates on each iteration. Default 20.}
+memory and is only needed for diagnostics; the fit is unaffected.}
 }
 \value{
 A list with:

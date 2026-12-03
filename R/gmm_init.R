@@ -205,12 +205,12 @@ initialize_var_coefs_fast <- function(x,
 #' K-group to count toward the SD estimate. Mirrors the same parameter in
 #' \code{\link{initialize_var_coefs_fast}}. Default 10.
 #' @param percentile Percentile of recorded relative SDs to return. Default 95.
+#' @param k_floor_min Integer: hard lower bound on the automatically chosen
+#'   \code{k_floor}. Default 3.
 #' @return Single numeric value: the estimated m/z relative SD coefficient.
 #'   Returns \code{c(mz_quantile = NA_real_)} with a warning if no clean
 #'   groups are found.
 #' @export
-#' @param k_floor_min Integer: hard lower bound on the automatically chosen
-#'   \code{k_floor}. Default 3.
 initialize_var_coefs_cross_sample <- function(x, group_ids,
                                               k_floor = NULL,
                                               clus_ppm_thresh = 10,

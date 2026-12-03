@@ -12,13 +12,13 @@
 #' @param metric Character: Information criterion to evaluate GMM fit - AIC, BIC or AICc (default BIC).
 #' @param model_coef_mz Numeric scalar or NULL: relative m/z SD coefficient for
 #'   the 1D clustering. If NULL (default) it is estimated from the pooled m/z.
+#' @param min_freq_frac Numeric or NULL: short form of \code{min_frequency_fraction},
+#'   which it overrides when supplied.
 #' @return A list with:
 #'   \describe{
 #'     \item{mz}{Numeric vector of reference m/z values (sorted).}
 #'     \item{frequency}{Numeric vector of observation counts per feature across files.}
 #'   }
-#' @param min_freq_frac Numeric or NULL: short form of \code{min_frequency_fraction},
-#'   which it overrides when supplied.
 #' @export
 build_global_reference <- function(file_paths,
                                    top_n_peaks = 1000,

@@ -27,6 +27,11 @@
 #'   For cb_data with 16 windows and 1 full_scan: a length-16 vector.
 #' @param scan_widths Numeric vector: width in Da of each window, same length
 #'   as \code{mz_starts}. For uniform 100 Da windows: \code{rep(100, 30)}.
+#' @param gap_divisor Numeric: the inter-window gap is sought at
+#'   \code{min(scan_widths) / gap_divisor}. Default 8.
+#' @param gap_floor Numeric: absolute floor in Da for that gap. Default 10.
+#' @param survey_width_factor Numeric: a chunk spanning more than this multiple of the
+#'   widest scan window is treated as a full-range survey scan. Default 1.5.
 #' @return A data.table copy of \code{dat} (excluding any survey full_scan rows)
 #'   with added columns:
 #'   \describe{
@@ -36,11 +41,6 @@
 #'     \item{replicate_scan}{Integer representing the identifier of replicate_scan within a SIM window}
 #'   }
 #' @export
-#' @param gap_divisor Numeric: the inter-window gap is sought at
-#'   \code{min(scan_widths) / gap_divisor}. Default 8.
-#' @param gap_floor Numeric: absolute floor in Da for that gap. Default 10.
-#' @param survey_width_factor Numeric: a chunk spanning more than this multiple of the
-#'   widest scan window is treated as a full-range survey scan. Default 1.5.
 spectrum_to_windows <- function(dat, mz_starts, scan_widths,
                                 gap_divisor = 8,
                                 gap_floor = 10,

@@ -23,16 +23,16 @@
 #' @param calibration_ppm Numeric: ppm tolerance for calibration (default 5).
 #' @param top_calibration_peaks Integer: top peaks for calibration (default 100).
 #' @param skip_calibration Logical: if TRUE, skip internal calibration and score the m/z vectors as-provided. 
-#' @return A named list with matches, min_peaks, max_peaks, ppm_shift1, ppm_shift2, 
-#' mass_shift1, mass_shift2, n_calibration_matches1, n_calibration_matches2, and \code{$scores}
-#' (named list of all computed metrics) and, for single-metric calls, a legacy \code{$score}.
 #' @param method Integer: legacy compatibility. 1=weighted identity, 2=cosine, 3=spectral_entropy.
 #'  If supplied, overrides \code{metrics}
-#' @export
 #' @param min_matches_ccc Integer: CCC returns NA below this many matched peaks.
 #'   Default 3.
 #' @param ref_log_snr Numeric or NULL: accepted in place of \code{ref_freq} for backward
 #'   compatibility, and used as the reference weights when \code{ref_freq} is absent.
+#' @return A named list with matches, min_peaks, max_peaks, ppm_shift1, ppm_shift2, 
+#' mass_shift1, mass_shift2, n_calibration_matches1, n_calibration_matches2, and \code{$scores}
+#' (named list of all computed metrics) and, for single-metric calls, a legacy \code{$score}.
+#' @export
 score_replicate_overlap <- function(mz1, log_snr1, mz2, log_snr2,
                                     ref_mz = NULL, ref_freq = NULL,
                                     ppm = 8, metrics = "ccc",

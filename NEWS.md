@@ -1,5 +1,18 @@
 # PeakFuseR 1.1.2
 
+## Documentation defects
+
+* **`model.fit_fast()`'s `k_neighbors` description was split in two.** Its second half,
+  "candidates on each iteration. Default 20.", had ended up at the bottom of
+  `keep_all_assignments`, so one parameter documented half a sentence and the other ended
+  mid-thought. Both tags existed, so no check objected. Reassembled.
+
+* Roxygen tags are now in a consistent order within each block -- description, then
+  `@param`, then the rest. Eight files had `@param` entries sitting after `@export` or
+  `@return`, which reads as parameters bolted on later. roxygen normalises the order when
+  generating Rd, so only the source changed; the documented arguments are identical, verified
+  Rd by Rd.
+
 ## Defaults now match the published method
 
 * Four defaults differed from the values the manuscript describes, because the manuscript
