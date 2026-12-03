@@ -1,5 +1,24 @@
 # PeakFuseR 1.1.2
 
+## The bundled example has six strains
+
+* The example shipped two strains, which meant Step 3's cross-sample m/z dispersion could
+  never be estimated: `initialize_var_coefs_cross_sample()` needs a window of sorted m/z
+  holding at least `max(3, ceiling(n_groups / 2))` distinct groups, and two groups cannot
+  reach three. Every run fell back to a default coefficient and emitted a warning that looked
+  like a property of the data rather than of the example's size.
+
+  The bundled subset is now six strains at three replicates each, plus the two medium blanks,
+  trimmed to the same m/z 70-450. The cross-sample estimate succeeds, reporting 3.61 ppm from
+  the data, and all six strain joins estimate their own replicate dispersion. Twenty files and
+  14 MB against eight and 5.4 MB, and about five minutes against two.
+
+  One fallback remains, in the blank join: plate 1a carries four blanks of which two are
+  failed injections, so only two are usable, and two is below the same floor. A third blank
+  would remove it. With two blanks the background filter is also conservative -- the blanks'
+  bound is `xbar + 1.39 * sigma` rather than `xbar + 0.80 * sigma` at six -- so the example's
+  removal figure is an upper bound rather than typical. Both are recorded in its README.
+
 ## Lower-level arguments reachable from every step
 
 * Step 1 could already forward arguments to the internals it calls through `...`. Steps 2, 3

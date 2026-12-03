@@ -1,10 +1,10 @@
 # PeakFuseR
 
-PeakFuseR is a data-adaptive feature detection workflow for direct-infusion FT-MS metabolomics using Gaussian model-based clustering.
+PeakFuseR is a data-adaptive direct-infusion MS data processing pipeline using Gaussian model-based clustering.
 
-A DIMS spectrum measures the same ion many times across replicate scans. Rather
+A direct-infusion mass spectrum measures the same ion many times across replicate scans. Rather
 than clustering these measurements with a fixed ppm threshold, PeakFuseR models each ion as a
-two-dimensional Gaussian in m/z and log signal-to-noise, and lets an information criterion
+two-dimensionally Gaussian distributed in m/z and log SNR, and lets an information criterion
 decide cluster assignments.
 
 ## Installation
@@ -29,11 +29,11 @@ Rscript examples/run_example.R
 | step | function | takes | produces |
 |---|---|---|---|
 | 1 | `call_peaks()` | one file's peaklist | a per-file peak list |
-| 2 | `calibrate_files()` | all Step 1 outputs | per-file ppm offsets, QC verdicts |
+| 2 | `calibrate_files()` | all Step 1 outputs | per-file ppm offsets in a QC table |
 | 3 | `build_feature_matrix()` | Step 2's QC table | a sample-by-feature matrix |
-| 4 | `filter_feature_matrix()` | Step 3's matrix | the matrix, background removed |
+| 4 | `filter_feature_matrix()` | Step 3's matrices | the sample-by-feature value matrix, background removed |
 
-Each step reads what the previous step wrote and the workflow is run sequentially. 
+Each step reads the previous step's output and the workflow is run sequentially.
 
 **Step 2's sample map is a two-column matrix of sample labels whose row names are the
   file stems**, with blank files labelled `-1`. Files are matched to samples by these row names.
