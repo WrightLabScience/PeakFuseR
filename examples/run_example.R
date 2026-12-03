@@ -10,6 +10,17 @@
 library(data.table)
 library(PeakFuseR)
 
+# Running from a clone with an older copy installed is the one failure that looks like a bug
+# in the example rather than a stale library, so check it up front. From an installed package
+# there is no DESCRIPTION to compare against and the check is skipped.
+local({
+  repo_v <- tryCatch(read.dcf("DESCRIPTION", "Version")[[1]], error = function(e) NA_character_)
+  pkg_v <- as.character(utils::packageVersion("PeakFuseR"))
+  if (!is.na(repo_v) && !identical(pkg_v, repo_v))
+    stop("PeakFuseR ", pkg_v, " is loaded, but this repository is ", repo_v,
+         ".\n  Install this copy first:  R CMD INSTALL .", call. = FALSE)
+})
+
 ##############################
 # Paths
 ##############################
@@ -79,7 +90,6 @@ calibrate_files(input_dir       = file.path(out_d, "step1"),
                 blanks_dir      = blank_dir,
                 file_suffix     = "_step1",
                 calibration_ppm = 1,
-                overlap_ppm     = 3,
                 min_peaks       = 2000)   # lowered: this subset spans 2 windows, not 12
 qc <- fread(qc_path)
 cat("  ", sum(qc$passes_qc), "of", nrow(qc), "files passed QC\n")
@@ -89,14 +99,13 @@ cat("   ppm shifts:", paste(sprintf("%+.2f", qc$ppm_shift), collapse = ", "), "\
 # Step 3: join replicates and build the feature matrix
 ##############################
 # Replicates of a strain are joined by 1D Gaussian clustering in m/z, then features are
-# matched across strains. defer_background keeps the blanks as their own row so that
-# Step 4 decides what to remove.
+# matched across strains. The blanks stay in the matrix as their own row: Step 3 measures
+# the background but never subtracts it, which is always Step 4's decision.
 cat("\nStep 3: building the feature matrix\n")
 mat_path <- file.path(out_d, "step3_matrix_mean_log_snr.RDS")
 build_feature_matrix(qc_path           = qc_path,
                      output_path       = mat_path,
-                     output_value_type = "mean_log_snr",
-                     defer_background  = TRUE)
+                     output_value_type = "mean_log_snr")
 # Step 3 also writes a replicate x feature matrix beside the main one, which Step 4 needs.
 rep_path <- sub("_matrix_[^.]*\\.RDS$", "_replicate_matrix.RDS", mat_path)
 M <- readRDS(mat_path)
@@ -112,6 +121,7 @@ filter_feature_matrix(matrix_path           = mat_path,
                       output_path           = final_path,
                       replicate_matrix_path = rep_path,
                       background            = TRUE)
-F <- readRDS(final_path)
-cat("  final matrix:", nrow(F), "rows x", format(ncol(F), big.mark = ","), "features\n")
+filtered <- readRDS(final_path)
+cat("  final matrix:", nrow(filtered), "rows x",
+    format(ncol(filtered), big.mark = ","), "features\n")
 cat("\nDone. Outputs are in", out_d, "\n")

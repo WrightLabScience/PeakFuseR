@@ -51,7 +51,7 @@
 #'   the measured sigma and censoring point are written alongside the output for
 #'   \code{\link{filter_feature_matrix}} to use. Default FALSE, which keeps the historical
 #'   behaviour of subtracting in this step.
-#' @param detection_model,join_window_size,min_quality_replicates,max_replicates,min_detected
+#' @param join_window_size,min_quality_replicates,max_replicates,min_detected
 #'   Replicate-joining parameters (see \code{join_replicates}); \code{max_replicates = Inf} keeps all replicates.
 #' @param centroid_window_size Numeric: cross-sample centroiding GMM window (Da).
 #' @param centroid_output_path Character or NULL: optional path to save the
@@ -71,7 +71,6 @@ build_feature_matrix <- function(qc_path,
                                  min_replicate_peak_frac = 0.2,
                                  min_total_detected = 1L,
                                  # replicate joining (see join_replicates)
-                                 detection_model = "logistic",
                                  join_window_size = 0.2,
                                  min_quality_replicates = 2,
                                  max_replicates = Inf,
@@ -82,6 +81,9 @@ build_feature_matrix <- function(qc_path,
                                  out_val = NULL) {
   output_value_type <- resolve_alias(output_value_type, out_val)
   value_type <- output_value_type
+  # The logistic detection model only feeds a "probability" output, so it is fitted only
+  # when one is asked for -- for any other value type its result would be discarded.
+  fit_detection_probability <- identical(value_type, "probability")
 
 
   ##############################
@@ -169,7 +171,7 @@ build_feature_matrix <- function(qc_path,
 
     joined <- tryCatch(
       join_replicates(mz_list, log_snr_list,
-                      detection_model = detection_model,
+                      fit_detection_probability = fit_detection_probability,
                       window_size = join_window_size,
                       min_detected = min_detected,
                       return_replicate_matrix = TRUE),
@@ -252,7 +254,7 @@ build_feature_matrix <- function(qc_path,
                         "pooled peaks"), step = "step3")
       blank_joined <- tryCatch(
         join_replicates(blank_mz_list, blank_log_snr_list,
-                        detection_model = "empirical",
+                        fit_detection_probability = fit_detection_probability,
                         window_size = join_window_size),
         error = function(e) NULL)
       log_message(paste("Blank join done:",

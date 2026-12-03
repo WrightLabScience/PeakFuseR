@@ -1,6 +1,6 @@
 Package: PeakFuseR
 Title: Mass Spectrometry Feature Detection Pipeline for Direct Infusion MS Data
-Version: 1.2.0
+Version: 1.1.2
 Authors@R:
     person("Nishant", "Panicker", role = c("aut", "cre"),
            email = "nishant.panicker@pitt.edu")

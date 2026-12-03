@@ -16,7 +16,6 @@ build_feature_matrix(
   cross_sample_coef_fallback = 5e-06,
   min_replicate_peak_frac = 0.2,
   min_total_detected = 1L,
-  detection_model = "logistic",
   join_window_size = 0.2,
   min_quality_replicates = 2,
   max_replicates = Inf,
@@ -49,7 +48,7 @@ cross-sample and pooled-m/z estimates fail. Default 5e-6 (5 ppm).}
 
 \item{min_replicate_peak_frac, min_total_detected}{Reproducibility floors.}
 
-\item{detection_model, join_window_size, min_quality_replicates, max_replicates, min_detected}{Replicate-joining parameters (see \code{join_replicates}); \code{max_replicates = Inf} keeps all replicates.}
+\item{join_window_size, min_quality_replicates, max_replicates, min_detected}{Replicate-joining parameters (see \code{join_replicates}); \code{max_replicates = Inf} keeps all replicates.}
 
 \item{centroid_window_size}{Numeric: cross-sample centroiding GMM window (Da).}
 }

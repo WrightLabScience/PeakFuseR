@@ -11,7 +11,7 @@
 #' @param blanks_dir Character or NULL: directory with blank RDS files.
 #' @param top_n_peaks,min_frequency_fraction,reference_window_size,calibration_ppm,top_calibration_peaks
 #'   Global-reference and calibration parameters (see \code{build_global_reference}, \code{calibrate_to_reference}).
-#' @param overlap_ppm,min_replicates,min_calibration_matches,min_peaks,mass_shift_threshold,ppm_shift_threshold
+#' @param min_replicates,min_calibration_matches,min_peaks,mass_shift_threshold,ppm_shift_threshold
 #'   QC-gate parameters. A file passes if it anchors to the global reference on at least
 #'   \code{min_calibration_matches} of \code{top_calibration_peaks}, it carries at least
 #'   \code{min_peaks} peaks, and its estimated drift is within \code{ppm_shift_threshold}.
@@ -23,10 +23,6 @@
 #'   match. A file that anchors on 20 peaks reports a small shift no matter how far off it
 #'   is. Blanks are gated on the anchor count too: Step 3 moves them onto the sample m/z
 #'   axis using this shift, and a misaligned blank stops vetoing the features it should.
-#' @param qc_metric Character: replicate-agreement metric reported as \code{qc_score}.
-#'   Any metric \code{\link{score_replicate_overlap}} computes. Reported for inspection
-#'   only -- it does not gate. Replicate agreement is partly a property of the sample, and
-#'   scoring a file against its siblings favours samples with more replicates.
 #' @param file_suffix Character: suffix to strip when matching file stems
 #'   to sample IDs (default \code{"_pipelinev4_processed"}).
 #' @param nCores Integer: cores for the parallel strain-pair scoring (default 1, sequential).
@@ -44,9 +40,7 @@ calibrate_files <- function(input_dir,
                             calibration_ppm = 1,
                             top_calibration_peaks = 1000,
                             # QC gates
-                            overlap_ppm = 3,
                             min_replicates = 2,
-                            qc_metric = "mae_log_snr",
                             min_calibration_matches = 0.1,
                             min_peaks = 5000,
                             mass_shift_threshold = 0.0015,
@@ -56,16 +50,6 @@ calibrate_files <- function(input_dir,
                             min_freq_frac = NULL,
                             cal_ppm = NULL,
                             top_cal_peaks = NULL) {
-  # "weighted_identity" is the pre-1.2.0 spelling of "weighted_overlap"; both are taken
-  # and normalised, so the qc_metric recorded in the QC table is always the current name.
-  if (identical(qc_metric, "weighted_identity")) qc_metric <- "weighted_overlap"
-  qc_metric <- match.arg(qc_metric, c("mae_log_snr", "mae_ppm_mz", "ccc",
-                                      "spectral_entropy", "cosine",
-                                      "weighted_overlap", "jaccard"))
-  # Reported only; error metrics improve downwards, similarity metrics upwards, so the
-  # reduction across siblings follows the metric.
-  qc_lower_is_better <- startsWith(qc_metric, "mae_")
-
   if (!is.numeric(min_calibration_matches) || length(min_calibration_matches) != 1L ||
       is.na(min_calibration_matches) ||
       min_calibration_matches < 0 || min_calibration_matches > 1)
@@ -109,9 +93,8 @@ calibrate_files <- function(input_dir,
                     "replicates:", nrow(pairs)), step = "Step 2")
 
   ##############################
-  # Score pairwise overlaps + calibrate all replicates. Each strain pair is
-  # independent (the pairwise scoring is the runtime bottleneck), so the loop is
-  # dispatched with mclapply when nCores > 1.
+  # Calibrate every replicate against the reference. Each strain pair is independent, so
+  # the loop is dispatched with mclapply when nCores > 1.
   ##############################
   n_pairs <- nrow(pairs)
 
@@ -120,32 +103,6 @@ calibrate_files <- function(input_dir,
     reps <- pair$rep_files[[1L]]
     n_reps <- length(reps)
     specs <- lapply(reps, readRDS)
-
-    # Agreement with the other replicates of the same sample. Each file is judged on its
-    # best score against any sibling -- the smallest for an error metric, the largest for
-    # a similarity metric -- so one degraded replicate does not condemn the rest.
-    qc_score <- rep(NA_real_, n_reps)
-    if (n_reps >= 2L) {
-      for (j in seq_len(n_reps - 1L)) {
-        for (k in (j + 1L):n_reps) {
-          ov <- tryCatch(
-            score_replicate_overlap(
-              specs[[j]]$mz, specs[[j]]$log_snr,
-              specs[[k]]$mz, specs[[k]]$log_snr,
-              ref$mz, ref$frequency,
-              ppm = overlap_ppm,
-              metrics = qc_metric,
-              calibration_ppm = calibration_ppm,
-              top_calibration_peaks = top_calibration_peaks),
-            error = function(e) NULL)
-          if (!is.null(ov) && is.finite(ov$score)) {
-            better <- if (qc_lower_is_better) min else max
-            qc_score[j] <- better(qc_score[j], ov$score, na.rm = TRUE)
-            qc_score[k] <- better(qc_score[k], ov$score, na.rm = TRUE)
-          }
-        }
-      }
-    }
 
     # calibrate each replicate individually
     rep_rows <- vector("list", length(reps))
@@ -166,8 +123,6 @@ calibrate_files <- function(input_dir,
         mass_shift             = cal$mass_shift,
         n_calibration_matches  = cal$n_matches,
         n_peaks                = n_peaks,
-        qc_metric              = qc_metric,
-        qc_score               = qc_score[ri],
         passes_qc_da           = passes_qc_da,
         passes_qc_ppm          = passes_qc_ppm,
         passes_qc              = passes_qc_ppm)
@@ -210,8 +165,6 @@ calibrate_files <- function(input_dir,
           mass_shift             = cal$mass_shift,
           n_calibration_matches  = cal$n_matches,
           n_peaks                = length(spec$mz),
-          qc_metric              = qc_metric,
-          qc_score               = NA_real_,
           # A blank has no replicate group, but it does have to be calibratable: Step 3
           # moves blanks onto the sample m/z axis with this shift before subtracting.
           passes_qc_da           = cal$n_matches >= min_anchors,

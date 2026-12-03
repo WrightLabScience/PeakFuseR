@@ -15,9 +15,7 @@ calibrate_files(
   reference_window_size = 0.2,
   calibration_ppm = 1,
   top_calibration_peaks = 1000,
-  overlap_ppm = 3,
   min_replicates = 2,
-  qc_metric = "mae_log_snr",
   min_calibration_matches = 0.1,
   min_peaks = 5000,
   mass_shift_threshold = 0.0015,
@@ -43,7 +41,7 @@ to sample IDs (default \code{"_pipelinev4_processed"}).}
 
 \item{top_n_peaks, min_frequency_fraction, reference_window_size, calibration_ppm, top_calibration_peaks}{Global-reference and calibration parameters (see \code{build_global_reference}, \code{calibrate_to_reference}).}
 
-\item{overlap_ppm, min_replicates, min_calibration_matches, min_peaks, mass_shift_threshold, ppm_shift_threshold}{QC-gate parameters. A file passes if it anchors to the global reference on at least
+\item{min_replicates, min_calibration_matches, min_peaks, mass_shift_threshold, ppm_shift_threshold}{QC-gate parameters. A file passes if it anchors to the global reference on at least
 \code{min_calibration_matches} of \code{top_calibration_peaks}, it carries at least
 \code{min_peaks} peaks, and its estimated drift is within \code{ppm_shift_threshold}.
 
@@ -54,11 +52,6 @@ mean over the matched peaks alone and is therefore pulled towards zero when few 
 match. A file that anchors on 20 peaks reports a small shift no matter how far off it
 is. Blanks are gated on the anchor count too: Step 3 moves them onto the sample m/z
 axis using this shift, and a misaligned blank stops vetoing the features it should.}
-
-\item{qc_metric}{Character: replicate-agreement metric reported as \code{qc_score}.
-Any metric \code{\link{score_replicate_overlap}} computes. Reported for inspection
-only -- it does not gate. Replicate agreement is partly a property of the sample, and
-scoring a file against its siblings favours samples with more replicates.}
 
 \item{nCores}{Integer: cores for the parallel strain-pair scoring (default 1, sequential).}
 }

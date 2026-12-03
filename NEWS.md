@@ -1,4 +1,33 @@
-# PeakFuseR 1.2.0
+# PeakFuseR 1.1.2
+
+## Step 2 no longer scores replicate agreement
+
+* The QC table loses its `qc_metric` and `qc_score` columns, and `calibrate_files()` loses
+  the `qc_metric` and `overlap_ppm` arguments that fed them. The replicate-agreement score
+  never gated anything -- QC passes on peak count, calibration anchors and the ppm shift --
+  so it was reported for inspection only, and it is no longer part of the method.
+
+  Removing it also removes the work: the score was computed by comparing every replicate
+  against every sibling, an O(n^2) pass over full peak lists per strain pair, which the code
+  itself described as the runtime bottleneck. Nothing about which files pass QC changes.
+
+  **`score_replicate_overlap()`** is still exported and still computes any of the metrics it
+  did before; it is simply no longer called by the pipeline.
+
+## No detection-model choice
+
+* **`join_replicates()`** no longer takes `detection_model`, and neither does
+  `build_feature_matrix()`. There was never a modelling choice to make: the logistic fit of
+  K/N against log SNR produces `prob`, and `prob` is only read when the output value type is
+  `"probability"`. Every other value type discarded it, so the old default of `"logistic"`
+  meant fitting a model per strain pair and throwing the result away.
+
+  `join_replicates()` now takes `fit_detection_probability`, default FALSE, and
+  `build_feature_matrix()` sets it from the requested value type. The practical effects are
+  that a `mean_log_snr` run no longer pays for a fit it does not use, and that samples and
+  blanks are treated alike -- blanks were previously hardcoded to `"empirical"` while samples
+  defaulted to `"logistic"`, an asymmetry with no stated reason. Output is unchanged for every
+  value type, because the quantity that changes is the one that was being discarded.
 
 ## Post-hoc total-lnSNR filter in Step 4
 

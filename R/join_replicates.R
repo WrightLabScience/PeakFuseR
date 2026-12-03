@@ -2,13 +2,15 @@
 #'
 #' Pools m/z peaks from N calibrated replicates, clusters them using
 #' 1D windowed GMM, tracks which replicates contributed to each cluster,
-#' and optionally fits a detection probability model as a function of log SNR.
+#' and, when a probability output is wanted, fits a detection model against log SNR.
 #'
 #' @param mz_list List of numeric vectors: m/z values per replicate (calibrated).
 #' @param log_snr_list List of numeric vectors: log SNR values per replicate.
 #' @param model_coef_mz Numeric: Used to parameterize SD across m/z for the Gaussian fit
-#' @param detection_model Character: \code{"logistic"} fits 5-param model on
-#'   K/N vs log SNR; \code{"empirical"} uses raw K/N directly (default \code{"logistic"}).
+#' @param fit_detection_probability Logical: if TRUE, fit the logistic detection model of
+#'   K/N against log SNR and return it as \code{prob}. If FALSE (default), \code{prob} is
+#'   the raw K/N. Only a \code{"probability"} output uses \code{prob}, so the fit is done
+#'   only when it is asked for.
 #' @param window_size Numeric: GMM sliding window width in Da (default 0.2).
 #' @param min_detected Integer: minimum number of replicates (K) that must detect a
 #'   cluster for it to be emitted as a feature. Default \code{1L} (no filtering,
@@ -29,14 +31,13 @@
 #'     \item{n_replicates}{Integer: N (total replicates).}
 #'   }
 #' @export
-#' @param min_features_logistic Integer: the logistic detection model is only fitted when
-#'   at least this many features are present; below it the empirical model is used.
-#'   Default 20.
+#' @param min_features_logistic Integer: the logistic model is only fitted when at least
+#'   this many features are present; below it \code{prob} falls back to raw K/N. Default 20.
 #' @param logistic_bin_probs Numeric: quantile grid used to bin log SNR when fitting the
 #'   detection model. Default \code{seq(0.05, 0.99, 0.05)}.
 join_replicates <- function(mz_list, log_snr_list,
                             model_coef_mz = NULL,
-                            detection_model = "logistic",
+                            fit_detection_probability = FALSE,
                             window_size = 0.2,
                             min_detected = 1L,
                             enable_ringing_filter = FALSE,
@@ -148,7 +149,7 @@ join_replicates <- function(mz_list, log_snr_list,
   # Predict detection probability from the MEAN per-replicate log SNR, not the
   # total across replicates: the total is mechanically correlated with the
   # number of detecting replicates (K) and would confound the fit.
-  if (detection_model == "logistic" && n_features > min_features_logistic) {
+  if (fit_detection_probability && n_features > min_features_logistic) {
     prob_out <- tryCatch(
       fit_detection_logistic(log_snr_out, frac_detected, n_reps, logistic_bin_probs),
       error = function(e) {

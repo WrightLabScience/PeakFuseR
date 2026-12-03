@@ -26,14 +26,14 @@ simulated ones.
 
 ## What to expect
 
-About **100 seconds** end to end on a modern laptop, most of it Step 1.
+About **two and a half minutes** end to end on a modern laptop, most of it Step 1.
 
 ```
 Step 1: 7,164 - 8,745 peaks per file
 Step 2: 8 of 8 files passed QC
         ppm shifts: +0.01, -0.02, +0.41, +0.03, +0.19, +0.03, -0.22, -0.05
 Step 3: 3 rows x 24,988 features      (two strains and the blank row)
-Step 4: 2 rows x 14,847 features      (blank row consumed, ~41% removed as background)
+Step 4: 2 rows x 14,773 features      (blank row consumed, ~41% removed as background)
 ```
 
 Step 1 caches its output, so re-running skips files that are already done. Delete the output
