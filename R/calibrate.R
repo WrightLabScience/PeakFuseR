@@ -17,6 +17,8 @@
 #'     \item{mz}{Numeric vector of reference m/z values (sorted).}
 #'     \item{frequency}{Numeric vector of observation counts per feature across files.}
 #'   }
+#' @param min_freq_frac Numeric or NULL: short form of \code{min_frequency_fraction},
+#'   which it overrides when supplied.
 #' @export
 build_global_reference <- function(file_paths,
                                    top_n_peaks = 1000,
@@ -32,7 +34,7 @@ build_global_reference <- function(file_paths,
   res <- vector("list", n)
   for (i in seq_along(file_paths)) {
     r <- readRDS(file_paths[i])
-    res[[i]] <- head(r$mz[order(r$log_snr, decreasing = TRUE)], top_n_peaks)
+    res[[i]] <- utils::head(r$mz[order(r$log_snr, decreasing = TRUE)], top_n_peaks)
   }
   all_mz <- unlist(res)
   file_idx <- rep(seq_along(file_paths), lengths(res))
@@ -93,7 +95,7 @@ calibrate_to_reference <- function(mz, log_snr, ref_mz, ref_freq,
   # Filter to within ppm tolerance
   w <- which(abs(mz - ref_mz[m]) / pmin(mz, ref_mz[m]) * 1e6 < ppm)
   # Select top-N by log_SNR
-  w <- head(w[order(log_snr[w], decreasing = TRUE)], top_n)
+  w <- utils::head(w[order(log_snr[w], decreasing = TRUE)], top_n)
 
   if (length(w) == 0L) return(list(ppm_shift = 0,
                                    mass_shift = 0,

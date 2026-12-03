@@ -53,6 +53,9 @@ Required if \code{skip_calibration = FALSE}.}
 \item{method}{Integer: legacy compatibility. 1=weighted identity, 2=cosine, 3=spectral_entropy.
 If supplied, overrides \code{metrics}}
 
+\item{ref_log_snr}{Numeric or NULL: accepted in place of \code{ref_freq} for backward
+compatibility, and used as the reference weights when \code{ref_freq} is absent.}
+
 \item{min_matches_ccc}{Integer: CCC returns NA below this many matched peaks.
 Default 3.}
 }

@@ -40,6 +40,13 @@ in Da. Must be > 0.8 Da; default 2.}
 
 \item{progress}{Logical: if TRUE, emit a per-band progress line to stderr as
 each band is processed (default FALSE).}
+
+\item{band_buffer_window_mult}{Numeric: \code{band_buffer} must exceed this multiple
+of \code{window_size}, so each band sees the neighbours an unbanded fit would have.
+Default 4.}
+
+\item{band_buffer_pad}{Numeric: padding added when \code{band_buffer} has to be raised
+to satisfy that rule. Default 0.2.}
 }
 \value{
 If \code{return_assignments = FALSE} (default), a \code{data.table}

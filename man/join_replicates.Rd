@@ -44,6 +44,10 @@ backward-compatible); Step 3 passes \code{2L} to require reproducibility.}
 \item{ringing_neighborhood_ppm}{Numeric: PPM neighborhood of ringing candidates to check, relaxed from
 typical utilization of the \code{detect_ringing()} function because in a global dataset the spread is wider (default 1000)}
 
+\item{return_replicate_matrix}{Logical: if TRUE, also return
+\code{rep_log_snr_matrix}, giving each emitted feature's lnSNR in each replicate that
+detected it. Default FALSE.}
+
 \item{min_features_logistic}{Integer: the logistic model is only fitted when at least
 this many features are present; below it \code{prob} falls back to raw K/N. Default 20.}
 

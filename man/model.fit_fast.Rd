@@ -31,6 +31,10 @@ Length 1 for 1D, length 2 for 2D.}
 
 \item{plot_iter}{Logical: currently unused, reserved for future plotting.}
 
+\item{metric}{Character or function: the information criterion used to choose the
+number of components -- "AIC", "BIC" or "AICc" -- or a function computing one from the
+log-likelihood, parameter count and observation count. Default "BIC".}
+
 \item{k_neighbors}{Integer: how many nearest clusters are considered as merge}
 
 \item{keep_all_assignments}{Logical: retain the cluster assignment from every

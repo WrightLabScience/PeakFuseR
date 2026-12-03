@@ -48,7 +48,7 @@
 #' @param max_uniq_points_thresh Integer or NULL: the largest number of points a window
 #'   may hold and still be used to estimate the model coefficients. NULL (default)
 #'   derives it from the acquisition geometry via \code{\link{auto_max_uniq_points}}.
-#' @param interval_size,window_size,n_dist,min_uniq_points_thresh,max_uniq_points_thresh,clus_log_snr_thresh_factor,mz_penalty
+#' @param interval_size,window_size,n_dist,min_uniq_points_thresh,clus_log_snr_thresh_factor,mz_penalty
 #'   Gaussian model-based clustering parameters (see \code{cluster_scan_windows}).
 #' @param high_log_snr_quantile_thresh,min_abs_log_snr,neighborhood_ppm,min_neighbors,log_snr_diff_threshold,neighbor_log_snr_proportion,relative_mz_sd_factor
 #'   Ringing-filter parameters (see \code{detect_ringing}).

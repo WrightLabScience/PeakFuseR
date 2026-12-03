@@ -18,6 +18,10 @@ find_true_centroids(
 
 \item{prob_vec}{Numeric: corresponding values (probabilities or scores).}
 
+\item{model_coef_mz}{Numeric or NULL: coefficient relating a feature's within-feature
+m/z standard deviation to its m/z, used to parameterise the Gaussian fit across the
+mass range. NULL estimates it from \code{mz_vec}.}
+
 \item{window_size}{Numeric: sliding window width in Da (default 0.2).}
 
 \item{metric}{Character: Information criterion applied to select GMM fit - AIC, BIC or AICc (default BIC).}
@@ -28,12 +32,6 @@ list with \code{centroids} (\code{feature}, \code{mz}, \code{score}) and
 \code{assigned} (\code{orig_index}, \code{feature}, \code{value}), one
 \code{assigned} row per input point. \code{feature} is the row index of
 the point's cluster in the m/z-sorted centroid list.}
-
-\item{band_buffer_window_mult}{Numeric: \code{band_buffer} must exceed this multiple
-of \code{window_size}. Default 4.}
-
-\item{band_buffer_pad}{Numeric: padding added when \code{band_buffer} is raised to
-satisfy that rule. Default 0.2.}
 }
 \value{
 See \code{return_assignments}.

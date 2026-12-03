@@ -54,6 +54,10 @@ is. Blanks are gated on the anchor count too: Step 3 moves them onto the sample 
 axis using this shift, and a misaligned blank stops vetoing the features it should.}
 
 \item{nCores}{Integer: cores for the parallel strain-pair scoring (default 1, sequential).}
+
+\item{min_freq_frac, cal_ppm, top_cal_peaks}{Short forms of
+\code{min_frequency_fraction}, \code{calibration_ppm} and
+\code{top_calibration_peaks}. Each overrides its long form when supplied.}
 }
 \value{
 Invisible \code{data.table} of the QC results.

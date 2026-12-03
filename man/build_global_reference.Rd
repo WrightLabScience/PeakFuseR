@@ -27,6 +27,9 @@ build_global_reference(
 
 \item{model_coef_mz}{Numeric scalar or NULL: relative m/z SD coefficient for
 the 1D clustering. If NULL (default) it is estimated from the pooled m/z.}
+
+\item{min_freq_frac}{Numeric or NULL: short form of \code{min_frequency_fraction},
+which it overrides when supplied.}
 }
 \value{
 A list with:

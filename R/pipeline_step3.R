@@ -57,6 +57,13 @@
 #' @param centroid_output_path Character or NULL: optional path to save the
 #'   master centroid feature list (post blank removal) as an RDS.
 #' @param nCores Integer: Number of cores for parallel processing (Default 1, sequential)
+#' @param replicate_matrix_path Character or NULL: path for the replicate-by-feature lnSNR
+#'   matrix, whose values come from the same cluster assignments as the group matrix. NULL
+#'   derives it from \code{output_path}.
+#' @param write_replicate_matrix Logical: whether to build that matrix at all. FALSE skips
+#'   the work when only the group matrix is wanted. Default TRUE.
+#' @param out_val Character or NULL: short form of \code{output_value_type}, which it
+#'   overrides when supplied.
 #' @return Invisible list with matrix, master_mz, and feature counts.
 #' @export
 build_feature_matrix <- function(qc_path,
@@ -114,7 +121,7 @@ build_feature_matrix <- function(qc_path,
       sample_qc[, n_peaks := vapply(replicate_file, function(f)
         tryCatch(length(readRDS(f)$mz), error = function(e) NA_integer_), integer(1))]
     }
-    med_peaks <- median(sample_qc$n_peaks, na.rm = TRUE)
+    med_peaks <- stats::median(sample_qc$n_peaks, na.rm = TRUE)
     n0 <- nrow(sample_qc)
     sample_qc <- sample_qc[is.na(n_peaks) | n_peaks >= peak_frac * med_peaks]
     log_message(paste("  Dropped", n0 - nrow(sample_qc),
@@ -372,7 +379,7 @@ build_feature_matrix <- function(qc_path,
   # each sample's own joined features instead gives a materially different answer, since
   # cross-sample centroiding regroups them: on AED, 0.516 against 0.483 for the same samples.
   lens_s <- lengths(all_mz)
-  offs_s <- c(0L, cumsum(head(lens_s, -1L)))
+  offs_s <- c(0L, cumsum(utils::head(lens_s, -1L)))
   sa_s <- assigned[src > 0L]
   sa_s[, j := orig_index - offs_s[src]]        # index within that sample's emitted features
   n_reps_row <- vapply(results[ok_idx], `[[`, numeric(1), "n_reps")
@@ -465,11 +472,11 @@ build_feature_matrix <- function(qc_path,
   if (want_rep) {
     log_message("Building replicate x feature matrix", step = "step3")
     lens <- lengths(all_mz)                       # emitted clusters per strain
-    offs <- c(0L, cumsum(head(lens, -1L)))        # pool offset per strain (blanks pooled after)
+    offs <- c(0L, cumsum(utils::head(lens, -1L)))        # pool offset per strain (blanks pooled after)
     sa <- assigned[src > 0L]
     sa[, j := orig_index - offs[src]]             # within-strain emitted feature_index
     rep_lens <- lengths(all_rep_stems)
-    rep_offs <- c(0L, cumsum(head(rep_lens, -1L)))
+    rep_offs <- c(0L, cumsum(utils::head(rep_lens, -1L)))
     rep_row_labels <- unlist(all_rep_stems)
     R <- length(rep_row_labels)
     triplets <- vector("list", length(all_rep_ls))

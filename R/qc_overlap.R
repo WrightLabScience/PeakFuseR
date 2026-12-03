@@ -31,6 +31,8 @@
 #' @export
 #' @param min_matches_ccc Integer: CCC returns NA below this many matched peaks.
 #'   Default 3.
+#' @param ref_log_snr Numeric or NULL: accepted in place of \code{ref_freq} for backward
+#'   compatibility, and used as the reference weights when \code{ref_freq} is absent.
 score_replicate_overlap <- function(mz1, log_snr1, mz2, log_snr2,
                                     ref_mz = NULL, ref_freq = NULL,
                                     ppm = 8, metrics = "ccc",
@@ -133,7 +135,7 @@ score_replicate_overlap <- function(mz1, log_snr1, mz2, log_snr2,
            "mae_ppm_mz" = if (n_matches < 1) NA_real_ else mean(abs(mz1[matched] - mz2[m[matched]])/pmin(mz1[matched],mz2[m[matched]])*1e6))
   }
   
-  scores <- setNames(lapply(metrics, compute_metric), metrics)
+  scores <- stats::setNames(lapply(metrics, compute_metric), metrics)
 
   out <- list(matches = n_matches,
        min_peaks = min(length(mz1), length(mz2)),

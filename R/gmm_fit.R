@@ -26,6 +26,9 @@
 #'   merge iteration rather than only the criterion-optimal one. Costs O(n^2)
 #'   memory and is only needed for diagnostics; the fit is unaffected.
 #'   candidates on each iteration. Default 20.
+#' @param metric Character or function: the information criterion used to choose the
+#'   number of components -- "AIC", "BIC" or "AICc" -- or a function computing one from the
+#'   log-likelihood, parameter count and observation count. Default "BIC".
 model.fit_fast <- function(x, model_coefs, sigma_multiplier, mz_penalty,
                            n_dist = 10, plot_iter = FALSE, metric = "BIC",
                            k_neighbors = 20L, keep_all_assignments = FALSE) {

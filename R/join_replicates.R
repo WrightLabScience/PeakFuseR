@@ -35,6 +35,9 @@
 #'   this many features are present; below it \code{prob} falls back to raw K/N. Default 20.
 #' @param logistic_bin_probs Numeric: quantile grid used to bin log SNR when fitting the
 #'   detection model. Default \code{seq(0.05, 0.99, 0.05)}.
+#' @param return_replicate_matrix Logical: if TRUE, also return
+#'   \code{rep_log_snr_matrix}, giving each emitted feature's lnSNR in each replicate that
+#'   detected it. Default FALSE.
 join_replicates <- function(mz_list, log_snr_list,
                             model_coef_mz = NULL,
                             fit_detection_probability = FALSE,
@@ -206,7 +209,7 @@ solve_truncated_p <- function(k_mean, n_reps) {
 
 fit_detection_logistic <- function(log_snr, frac_detected, n_reps,
                                    bin_probs = seq(0.05, 0.99, 0.05)) {
-  breaks <- c(0, quantile(log_snr, bin_probs))
+  breaks <- c(0, stats::quantile(log_snr, bin_probs))
   bins <- .bincode(log_snr, c(breaks, Inf))
   x <- tapply(log_snr, bins, mean)
   k_mean <- tapply(frac_detected * n_reps, bins, mean)
@@ -220,7 +223,7 @@ fit_detection_logistic <- function(log_snr, frac_detected, n_reps,
     sum((y - Y)^2)
   }
 
-  fit <- optim(c(10, 4, 10, 2, 1), sse,
+  fit <- stats::optim(c(10, 4, 10, 2, 1), sse,
                method = "L-BFGS-B", lower = 0, upper = 1000)
 
   prob_fn(fit$par, log_snr)

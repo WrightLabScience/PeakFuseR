@@ -166,10 +166,10 @@ initialize_var_coefs_fast <- function(x,
     }, by = cluster]
   }
   
-  q1 <- quantile(cluster_stats$mz_sigma / cluster_stats$mz_mean,
+  q1 <- stats::quantile(cluster_stats$mz_sigma / cluster_stats$mz_mean,
                  probs = percentile / 100, na.rm = TRUE)
   if (ndim == 1L) return(unname(q1))
-  q2 <- quantile(cluster_stats$log_snr_sigma,
+  q2 <- stats::quantile(cluster_stats$log_snr_sigma,
                  probs = percentile / 100, na.rm = TRUE)
   unname(c(q1, q2))
 }

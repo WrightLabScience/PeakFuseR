@@ -141,6 +141,10 @@ filter_total_snr <- function(group_means, blank_row = NA_integer_, snr = 0) {
 #' @param centroid_output_path Character or NULL: optional path for the surviving m/z list.
 #' @param keep_blank_row Logical: keep the blank row in the output. Default FALSE.
 #' @param blank_conf Numeric or NULL: confidence level, defaulting to the one Step 3 used.
+#' @param snr Numeric: post-hoc total-lnSNR threshold, given as a raw SNR. A feature is
+#'   kept when the lnSNR its sample rows report sums above \code{log(snr)}, so the evidence
+#'   weighed is the feature's total across samples rather than any one sample's value. Zero
+#'   (the default) gives \code{-Inf} and disables the filter.
 #' @return Invisible list with the matrix, the surviving m/z, and feature counts.
 #' @export
 filter_feature_matrix <- function(matrix_path,

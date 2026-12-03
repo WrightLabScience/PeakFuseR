@@ -32,6 +32,13 @@ build_feature_matrix(
 \item{centroid_output_path}{Character or NULL: optional path to save the
 master centroid feature list (post blank removal) as an RDS.}
 
+\item{replicate_matrix_path}{Character or NULL: path for the replicate-by-feature lnSNR
+matrix, whose values come from the same cluster assignments as the group matrix. NULL
+derives it from \code{output_path}.}
+
+\item{write_replicate_matrix}{Logical: whether to build that matrix at all. FALSE skips
+the work when only the group matrix is wanted. Default TRUE.}
+
 \item{nCores}{Integer: Number of cores for parallel processing (Default 1, sequential)}
 
 \item{output_value_type}{Character: matrix value type -- "mean_log_snr" (default; mean log SNR
@@ -51,6 +58,9 @@ cross-sample and pooled-m/z estimates fail. Default 5e-6 (5 ppm).}
 \item{join_window_size, min_quality_replicates, max_replicates, min_detected}{Replicate-joining parameters (see \code{join_replicates}); \code{max_replicates = Inf} keeps all replicates.}
 
 \item{centroid_window_size}{Numeric: cross-sample centroiding GMM window (Da).}
+
+\item{out_val}{Character or NULL: short form of \code{output_value_type}, which it
+overrides when supplied.}
 }
 \value{
 Invisible list with matrix, master_mz, and feature counts.

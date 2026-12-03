@@ -53,7 +53,7 @@ resolve_alias <- function(long, short) if (is.null(short)) long else short
 #' @param dat Windowed spectrum from \code{\link{spectrum_to_windows}}, carrying
 #'   \code{full_scan}, \code{sim_window} and \code{replicate_scan}.
 #' @param slack Numeric > 1: headroom above one peak's worth of points. Default 1.3.
-#' @details \\code{n} is the MEDIAN replicate-scan count over the full-scan/SIM-window units,
+#' @details \code{n} is the MEDIAN replicate-scan count over the full-scan/SIM-window units,
 #'   not the maximum. On AED the median is stable at 8-12 across QC, blank and sample files
 #'   while the maximum swings from 10 to 27, because one or two SIM windows per file get
 #'   chunked anomalously; keying the ceiling to the maximum made it jump from 15 to 38 on

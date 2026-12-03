@@ -83,7 +83,7 @@ overlap region in Phase 2), falling back to the global estimate if subset-level 
 \item{model_coefs}{Numeric length-2 vector \code{c(mz_coef, log_snr_coef)}.
 Required when \code{coef_mode == "user"}, ignored otherwise (with a warning).}
 
-\item{interval_size, window_size, n_dist, min_uniq_points_thresh, max_uniq_points_thresh, clus_log_snr_thresh_factor, mz_penalty}{Gaussian model-based clustering parameters (see \code{cluster_scan_windows}).}
+\item{interval_size, window_size, n_dist, min_uniq_points_thresh, clus_log_snr_thresh_factor, mz_penalty}{Gaussian model-based clustering parameters (see \code{cluster_scan_windows}).}
 
 \item{max_uniq_points_thresh}{Integer or NULL: the largest number of points a window
 may hold and still be used to estimate the model coefficients. NULL (default)

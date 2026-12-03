@@ -28,7 +28,7 @@ Two coincident peaks contribute about \code{2n}. Any ceiling between those two n
 separates the cases; this returns \code{ceiling(slack * n)}, which sits above one peak
 with room for split centroids and well below two.
 
-\\code{n} is the MEDIAN replicate-scan count over the full-scan/SIM-window units,
+\code{n} is the MEDIAN replicate-scan count over the full-scan/SIM-window units,
 not the maximum. On AED the median is stable at 8-12 across QC, blank and sample files
 while the maximum swings from 10 to 27, because one or two SIM windows per file get
 chunked anomalously; keying the ceiling to the maximum made it jump from 15 to 38 on

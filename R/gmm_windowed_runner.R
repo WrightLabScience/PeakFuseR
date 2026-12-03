@@ -135,7 +135,7 @@ run_windowed_gmm <- function(data_matrix,
     clus <- fit$store_cluster_assignments[[ind]]
     target_clusters <- unique(clus[middle_w])
     if (length(target_clusters) > 0L) {
-      new_clusters <- setNames(seq_along(target_clusters) + cluster_number,
+      new_clusters <- stats::setNames(seq_along(target_clusters) + cluster_number,
                                target_clusters)
       assign_indices <- which(clus %in% target_clusters)
       clusters[start:(end - 1L)][assign_indices] <- new_clusters[as.character(clus[assign_indices])]

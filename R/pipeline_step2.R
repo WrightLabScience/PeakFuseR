@@ -26,6 +26,9 @@
 #' @param file_suffix Character: suffix to strip when matching file stems
 #'   to sample IDs (default \code{"_pipelinev4_processed"}).
 #' @param nCores Integer: cores for the parallel strain-pair scoring (default 1, sequential).
+#' @param min_freq_frac,cal_ppm,top_cal_peaks Short forms of
+#'   \code{min_frequency_fraction}, \code{calibration_ppm} and
+#'   \code{top_calibration_peaks}. Each overrides its long form when supplied.
 #' @return Invisible \code{data.table} of the QC results.
 #' @export
 calibrate_files <- function(input_dir,
