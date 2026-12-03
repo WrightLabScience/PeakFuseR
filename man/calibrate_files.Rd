@@ -23,7 +23,8 @@ calibrate_files(
   nCores = 1L,
   min_freq_frac = NULL,
   cal_ppm = NULL,
-  top_cal_peaks = NULL
+  top_cal_peaks = NULL,
+  ...
 )
 }
 \arguments{
@@ -58,6 +59,11 @@ axis using this shift, and a misaligned blank stops vetoing the features it shou
 \item{min_freq_frac, cal_ppm, top_cal_peaks}{Short forms of
 \code{min_frequency_fraction}, \code{calibration_ppm} and
 \code{top_calibration_peaks}. Each overrides its long form when supplied.}
+
+\item{...}{Further arguments passed to the internals this step calls:
+\code{\link{build_global_reference}}, \code{\link{calibrate_to_reference}} and
+\code{build_strain_pairs}. An argument this function sets itself cannot be passed
+through, and an unrecognised name is an error rather than a silent no-op.}
 }
 \value{
 Invisible \code{data.table} of the QC results.

@@ -72,6 +72,11 @@
 #'   the work when only the group matrix is wanted. Default TRUE.
 #' @param out_val Character or NULL: short form of \code{output_value_type}, which it
 #'   overrides when supplied.
+#' @param ... Further arguments passed to the internals this step calls:
+#'   \code{\link{join_replicates}}, \code{\link{find_true_centroids_parallel}},
+#'   \code{\link{initialize_var_coefs_cross_sample}} and
+#'   \code{\link{initialize_var_coefs_fast}}. An argument this function sets itself cannot
+#'   be passed through, and an unrecognised name is an error rather than a silent no-op.
 #' @return Invisible list with matrix, master_mz, and feature counts.
 #' @export
 build_feature_matrix <- function(qc_path,
@@ -93,12 +98,26 @@ build_feature_matrix <- function(qc_path,
                                  # cross-sample centroiding
                                  centroid_window_size = 0.2,
                                  # short-form alias; takes precedence when supplied
-                                 out_val = NULL) {
+                                 out_val = NULL,
+                                 ...) {
   output_value_type <- resolve_alias(output_value_type, out_val)
   value_type <- output_value_type
   # The logistic detection model only feeds a "probability" output, so it is fitted only
   # when one is asked for -- for any other value type its result would be discarded.
   fit_detection_probability <- identical(value_type, "probability")
+
+  # Reject a mistyped tuning argument here rather than letting it change nothing. window_size
+  # and model_coef_mz are reserved because this step sets each of them for a specific
+  # internal, and a value arriving through ... would silently override that.
+  dots <- list(...)
+  check_dots(dots,
+             targets = list(join_replicates, find_true_centroids_parallel,
+                            initialize_var_coefs_cross_sample, initialize_var_coefs_fast),
+             reserved = c("mz_list", "log_snr_list", "fit_detection_probability",
+                          "window_size", "min_detected", "return_replicate_matrix",
+                          "mz_vec", "prob_vec", "model_coef_mz", "nCores",
+                          "return_assignments", "progress", "x", "group_ids"),
+             call_name = "build_feature_matrix()")
 
 
   ##############################
@@ -195,11 +214,13 @@ build_feature_matrix <- function(qc_path,
     }
 
     joined <- tryCatch(
-      join_replicates(mz_list, log_snr_list,
-                      fit_detection_probability = fit_detection_probability,
-                      window_size = join_window_size,
-                      min_detected = min_detected,
-                      return_replicate_matrix = TRUE),
+      do.call(join_replicates,
+              with_dots(list(mz_list = mz_list, log_snr_list = log_snr_list,
+                             fit_detection_probability = fit_detection_probability,
+                             window_size = join_window_size,
+                             min_detected = min_detected,
+                             return_replicate_matrix = TRUE),
+                        dots, join_replicates)),
       error = function(e) {
         log_message(paste("  Join failed for", g$strain1, "/", g$strain2,
                           ":", conditionMessage(e)), step = "step3")
@@ -278,9 +299,12 @@ build_feature_matrix <- function(qc_path,
                         format(length(unlist(blank_mz_list)), big.mark = ","),
                         "pooled peaks"), step = "step3")
       blank_joined <- tryCatch(
-        join_replicates(blank_mz_list, blank_log_snr_list,
-                        fit_detection_probability = fit_detection_probability,
-                        window_size = join_window_size),
+        do.call(join_replicates,
+                with_dots(list(mz_list = blank_mz_list,
+                               log_snr_list = blank_log_snr_list,
+                               fit_detection_probability = fit_detection_probability,
+                               window_size = join_window_size),
+                          dots, join_replicates)),
         error = function(e) NULL)
       log_message(paste("Blank join done:",
                         if (is.null(blank_joined)) "FAILED" else
@@ -328,10 +352,14 @@ build_feature_matrix <- function(qc_path,
 
   # Estimate the cross-sample m/z coefficient from SAMPLE points only, so
   # peak-rich blanks do not widen the estimated within-feature m/z SD.
-  mc_mz_cs <- initialize_var_coefs_cross_sample(samp_mz, samp_src)
+  mc_mz_cs <- do.call(initialize_var_coefs_cross_sample,
+                      with_dots(list(x = samp_mz, group_ids = samp_src),
+                                dots, initialize_var_coefs_cross_sample))
   if (is.na(mc_mz_cs)) {
     mc_mz_cs <- suppressWarnings(
-      initialize_var_coefs_fast(matrix(samp_mz, ncol = 1L)))
+      do.call(initialize_var_coefs_fast,
+              with_dots(list(x = matrix(samp_mz, ncol = 1L)),
+                        dots, initialize_var_coefs_fast)))
     if (is.na(mc_mz_cs)) mc_mz_cs <- cross_sample_coef_fallback
     log_message(paste0("Cross-sample estimate unavailable; using pooled-m/z ",
                        "fallback coefficient: ", signif(mc_mz_cs, 6)),
@@ -340,12 +368,14 @@ build_feature_matrix <- function(qc_path,
   log_message(paste0("Cross-sample model_coef_mz: ", signif(mc_mz_cs, 6),
                      " (~", round(mc_mz_cs * 1e6, 3), " ppm )"), step = "step3")
 
-  fc <- find_true_centroids_parallel(pool_mz, pool_val,
-                                     model_coef_mz = mc_mz_cs,
-                                     window_size = centroid_window_size,
-                                     nCores = nCores,
-                                     return_assignments = TRUE,
-                                     progress = TRUE)
+  fc <- do.call(find_true_centroids_parallel,
+                with_dots(list(mz_vec = pool_mz, prob_vec = pool_val,
+                               model_coef_mz = mc_mz_cs,
+                               window_size = centroid_window_size,
+                               nCores = nCores,
+                               return_assignments = TRUE,
+                               progress = TRUE),
+                          dots, find_true_centroids_parallel))
   assigned  <- fc$assigned
   assigned[, src := pool_src[orig_index]]
   assigned[, ndet := pool_ndet[orig_index]]  # K per (per-strain feature) carried through

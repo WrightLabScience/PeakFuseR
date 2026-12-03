@@ -1,5 +1,30 @@
 # PeakFuseR 1.1.2
 
+## Lower-level arguments reachable from every step
+
+* Step 1 could already forward arguments to the internals it calls through `...`. Steps 2, 3
+  and 4 now do the same, so a tuning parameter of an internal function can be set from the
+  step that calls it without reaching past the entry point.
+
+  `calibrate_files()` forwards to `build_global_reference()`, `calibrate_to_reference()` and
+  `build_strain_pairs()`, which newly reaches `metric` and `model_coef_mz`.
+  `build_feature_matrix()` forwards to `join_replicates()`,
+  `find_true_centroids_parallel()` and the two variance estimators, newly reaching nineteen
+  arguments including `band_size`, `band_buffer`, `metric`, the ringing settings
+  `join_replicates()` accepts, and the variance-model controls.
+
+  An argument the step sets itself is refused rather than silently overriding that choice --
+  `window_size` and `model_coef_mz` in Step 3, for instance, which the step computes per
+  internal. An unrecognised name is an error listing what is available, not a silent no-op.
+
+* `filter_feature_matrix()` takes `...` for consistency, but it reaches nothing new: every
+  argument its six internals accept was already one of its own parameters. The one genuine
+  gap was the shortest polymer chain, which `find_polymer_chains()` defaults to 8 and the
+  manuscript describes; it is now the named parameter **`min_polymer_length`**. It cannot go
+  through `...` because `find_isotope_envelopes()` and `find_polymer_chains()` each take a
+  `min_length` with a different meaning, so a value arriving that way would reach both.
+  `min_length` is therefore refused with that explanation.
+
 ## Documentation defects
 
 * **`model.fit_fast()`'s `k_neighbors` description was split in two.** Its second half,

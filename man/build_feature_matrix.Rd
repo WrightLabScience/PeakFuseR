@@ -21,7 +21,8 @@ build_feature_matrix(
   max_replicates = Inf,
   min_detected = 1L,
   centroid_window_size = 0.2,
-  out_val = NULL
+  out_val = NULL,
+  ...
 )
 }
 \arguments{
@@ -70,6 +71,12 @@ the matrix rows, that a feature must reach to be kept.}
 
 \item{out_val}{Character or NULL: short form of \code{output_value_type}, which it
 overrides when supplied.}
+
+\item{...}{Further arguments passed to the internals this step calls:
+\code{\link{join_replicates}}, \code{\link{find_true_centroids_parallel}},
+\code{\link{initialize_var_coefs_cross_sample}} and
+\code{\link{initialize_var_coefs_fast}}. An argument this function sets itself cannot
+be passed through, and an unrecognised name is an error rather than a silent no-op.}
 }
 \value{
 Invisible list with matrix, master_mz, and feature counts.

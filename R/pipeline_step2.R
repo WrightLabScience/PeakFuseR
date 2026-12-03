@@ -29,6 +29,10 @@
 #' @param min_freq_frac,cal_ppm,top_cal_peaks Short forms of
 #'   \code{min_frequency_fraction}, \code{calibration_ppm} and
 #'   \code{top_calibration_peaks}. Each overrides its long form when supplied.
+#' @param ... Further arguments passed to the internals this step calls:
+#'   \code{\link{build_global_reference}}, \code{\link{calibrate_to_reference}} and
+#'   \code{build_strain_pairs}. An argument this function sets itself cannot be passed
+#'   through, and an unrecognised name is an error rather than a silent no-op.
 #' @return Invisible \code{data.table} of the QC results.
 #' @export
 calibrate_files <- function(input_dir,
@@ -52,12 +56,24 @@ calibrate_files <- function(input_dir,
                             # short-form aliases; take precedence when supplied
                             min_freq_frac = NULL,
                             cal_ppm = NULL,
-                            top_cal_peaks = NULL) {
+                            top_cal_peaks = NULL,
+                            ...) {
   if (!is.numeric(min_calibration_matches) || length(min_calibration_matches) != 1L ||
       is.na(min_calibration_matches) ||
       min_calibration_matches < 0 || min_calibration_matches > 1)
     stop("min_calibration_matches is a proportion of top_calibration_peaks in [0, 1], not a count")
   min_anchors <- ceiling(min_calibration_matches * top_calibration_peaks)
+
+  # Reject a mistyped tuning argument here rather than letting it change nothing.
+  dots <- list(...)
+  check_dots(dots,
+             targets = list(build_global_reference, calibrate_to_reference,
+                            build_strain_pairs),
+             reserved = c("file_paths", "top_n_peaks", "min_frequency_fraction",
+                          "window_size", "min_freq_frac", "mz", "log_snr", "ref_mz",
+                          "ref_freq", "ppm", "top_n", "sample_ids", "file_stems",
+                          "sample_names", "min_replicates"),
+             call_name = "calibrate_files()")
   log_message(paste("Calibration anchor floor:", min_anchors, "of", top_calibration_peaks),
               step = "Step 2")
 
@@ -82,16 +98,21 @@ calibrate_files <- function(input_dir,
   ##############################
   # Build global reference
   ##############################
-  ref <- build_global_reference(file_paths,
+  ref <- do.call(build_global_reference,
+                 with_dots(list(file_paths = file_paths,
                                 top_n_peaks = top_n_peaks,
                                 min_frequency_fraction = min_frequency_fraction,
-                                window_size = reference_window_size)
+                                window_size = reference_window_size),
+                           dots, build_global_reference))
 
   ##############################
   # Build strain-pair lookup
   ##############################
-  pairs <- build_strain_pairs(all_sample_ids, file_stems, sample_names,
-                              file_paths, min_replicates)
+  pairs <- do.call(build_strain_pairs,
+                   with_dots(list(sample_ids = all_sample_ids, file_stems = file_stems,
+                                  sample_names = sample_names, file_paths = file_paths,
+                                  min_replicates = min_replicates),
+                             dots, build_strain_pairs))
   log_message(paste("Strain pairs with >=", min_replicates,
                     "replicates:", nrow(pairs)), step = "Step 2")
 
@@ -110,10 +131,12 @@ calibrate_files <- function(input_dir,
     # calibrate each replicate individually
     rep_rows <- vector("list", length(reps))
     for (ri in seq_along(reps)) {
-      cal <- calibrate_to_reference(specs[[ri]]$mz, specs[[ri]]$log_snr,
-                                    ref$mz, ref$frequency,
+      cal <- do.call(calibrate_to_reference,
+                     with_dots(list(mz = specs[[ri]]$mz, log_snr = specs[[ri]]$log_snr,
+                                    ref_mz = ref$mz, ref_freq = ref$frequency,
                                     ppm   = calibration_ppm,
-                                    top_n = top_calibration_peaks)
+                                    top_n = top_calibration_peaks),
+                               dots, calibrate_to_reference))
       n_peaks <- length(specs[[ri]]$mz)
       passes_peaks_anchors <- (n_peaks >= min_peaks && cal$n_matches >= min_anchors)
       passes_qc_da  <- passes_peaks_anchors && abs(cal$mass_shift) <= mass_shift_threshold
@@ -156,10 +179,12 @@ calibrate_files <- function(input_dir,
       log_message(paste("Processing", length(blank_files), "blanks"), step = "Step 2")
       for (bf in blank_files) {
         spec <- readRDS(bf)
-        cal <- calibrate_to_reference(spec$mz, spec$log_snr,
-                                      ref$mz, ref$frequency,
+        cal <- do.call(calibrate_to_reference,
+                       with_dots(list(mz = spec$mz, log_snr = spec$log_snr,
+                                      ref_mz = ref$mz, ref_freq = ref$frequency,
                                       ppm = calibration_ppm,
-                                      top_n = top_calibration_peaks)
+                                      top_n = top_calibration_peaks),
+                                 dots, calibrate_to_reference))
         results[[length(results) + 1L]] <- data.table::data.table(
           strain1                = -1L,
           strain2                = -1L,

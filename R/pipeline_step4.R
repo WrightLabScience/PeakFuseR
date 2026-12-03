@@ -144,6 +144,16 @@ filter_total_snr <- function(group_means, blank_row = NA_integer_, snr = 0) {
 #' @param centroid_output_path Character or NULL: optional path for the surviving m/z list.
 #' @param keep_blank_row Logical: keep the blank row in the output. Default FALSE.
 #' @param blank_conf Numeric or NULL: confidence level, defaulting to the one Step 3 used.
+#' @param min_polymer_length Integer: shortest polymer chain kept, in repeating units.
+#'   Default 8. Named separately from \code{min_envelope_length} because the two group
+#'   finders each take a \code{min_length} with a different meaning.
+#' @param ... Further arguments passed to the internals this step calls:
+#'   \code{\link{filter_background}}, \code{\link{filter_total_snr}},
+#'   \code{\link{find_isotope_envelopes}}, \code{\link{find_adduct_groups}},
+#'   \code{\link{find_polymer_chains}} and \code{drop_incomplete_groups}. Every argument
+#'   those take is already a parameter of this function, so \code{...} is here for
+#'   consistency with the other steps rather than to reach anything new; an unrecognised
+#'   name is an error rather than a silent no-op.
 #' @param snr Numeric: post-hoc total-lnSNR threshold, given as a raw SNR. A feature is
 #'   kept when the lnSNR its sample rows report sums above \code{log(snr)}, so the evidence
 #'   weighed is the feature's total across samples rather than any one sample's value. Zero
@@ -170,7 +180,9 @@ filter_feature_matrix <- function(matrix_path,
                                   centroid_output_path = NULL,
                                   keep_blank_row = FALSE,
                                   blank_conf = NULL,
-                                  snr = 0) {
+                                  snr = 0,
+                                  min_polymer_length = 8,
+                                  ...) {
   params_path <- background_params_path(matrix_path)
   if (!file.exists(params_path))
     stop("no background parameters beside ", matrix_path,
@@ -196,17 +208,39 @@ filter_feature_matrix <- function(matrix_path,
   wells <- if (!is.null(replicate_matrix_path)) readRDS(replicate_matrix_path) else NULL
   keep_features <- rep(TRUE, n_features_pre)
 
+  # Reject a mistyped tuning argument. min_length is reserved: find_isotope_envelopes and
+  # find_polymer_chains each take one with a different meaning, so a value arriving through
+  # ... would reach both. Use min_envelope_length or min_polymer_length instead.
+  dots <- list(...)
+  check_dots(dots,
+             targets = list(filter_background, filter_total_snr, find_isotope_envelopes,
+                            find_adduct_groups, find_polymer_chains,
+                            drop_incomplete_groups),
+             reserved = c("group_means", "n_detected", "blank_row", "params",
+                          "sample_wells", "blank_conf", "snr", "mz", "lnsnr", "ppm",
+                          "min_length", "max_charge", "min_abundance_rank", "envelopes",
+                          "adduct_masses", "repeat_mass", "groups", "keep"),
+             call_name = "filter_feature_matrix()")
+
   # found before anything is dropped, on the matrix Step 3 left
   brightest <- apply(M[sample_rows, , drop = FALSE], 2, max)
   envelopes <- if (deisotope || collapse_adducts)
-    find_isotope_envelopes(master_mz, brightest, ppm = group_ppm,
+    do.call(find_isotope_envelopes,
+            with_dots(list(mz = master_mz, lnsnr = brightest, ppm = group_ppm,
                            min_length = min_envelope_length,
                            min_abundance_rank = min_abundance_rank,
-                           max_charge = max_charge) else list()
+                           max_charge = max_charge),
+                      dots, find_isotope_envelopes)) else list()
   chains <- if (collapse_polymers)
-    find_polymer_chains(master_mz, repeat_mass, ppm = group_ppm) else list()
+    do.call(find_polymer_chains,
+            with_dots(list(mz = master_mz, repeat_mass = repeat_mass, ppm = group_ppm,
+                           min_length = min_polymer_length),
+                      dots, find_polymer_chains)) else list()
   adduct_groups <- if (collapse_adducts)
-    find_adduct_groups(master_mz, envelopes, adduct_masses, ppm = group_ppm) else list()
+    do.call(find_adduct_groups,
+            with_dots(list(mz = master_mz, envelopes = envelopes,
+                           adduct_masses = adduct_masses, ppm = group_ppm),
+                      dots, find_adduct_groups)) else list()
 
   if (background) {
     if (is.null(wells))
@@ -219,8 +253,12 @@ filter_feature_matrix <- function(matrix_path,
       stop("the background filter needs a per-replicate mean on the log scale, but this ",
            "matrix holds \"", params$value_type, "\" -- rebuild Step 3 with ",
            "output_value_type = \"mean_log_snr\"")
-    keep_features <- filter_background(M, Kmat, blank_row, params,
-                                         sample_wells = wells, blank_conf = blank_conf)
+    keep_features <- do.call(filter_background,
+                             with_dots(list(group_means = M, n_detected = Kmat,
+                                            blank_row = blank_row, params = params,
+                                            sample_wells = wells,
+                                            blank_conf = blank_conf),
+                                       dots, filter_background))
     log_message(paste0("  Background filter: ",
                        sum(keep_features), " of ", n_features_pre,
                        " features clear the blanks"), step = "step4")
@@ -231,7 +269,9 @@ filter_feature_matrix <- function(matrix_path,
   # Step 3 matrix
   if (snr > 0) {
     before <- sum(keep_features)
-    keep_features <- keep_features & filter_total_snr(M, blank_row, snr)
+    keep_features <- keep_features &
+      do.call(filter_total_snr, with_dots(list(group_means = M, blank_row = blank_row,
+                                               snr = snr), dots, filter_total_snr))
     log_message(paste0("  Total lnSNR filter (snr ", snr, "): ",
                        before - sum(keep_features), " further features removed"),
                 step = "step4")

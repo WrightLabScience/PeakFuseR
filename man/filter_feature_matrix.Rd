@@ -23,7 +23,9 @@ filter_feature_matrix(
   centroid_output_path = NULL,
   keep_blank_row = FALSE,
   blank_conf = NULL,
-  snr = 0
+  snr = 0,
+  min_polymer_length = 8,
+  ...
 )
 }
 \arguments{
@@ -67,6 +69,18 @@ matrix, if one was supplied.}
 kept when the lnSNR its sample rows report sums above \code{log(snr)}, so the evidence
 weighed is the feature's total across samples rather than any one sample's value. Zero
 (the default) gives \code{-Inf} and disables the filter.}
+
+\item{min_polymer_length}{Integer: shortest polymer chain kept, in repeating units.
+Default 8. Named separately from \code{min_envelope_length} because the two group
+finders each take a \code{min_length} with a different meaning.}
+
+\item{...}{Further arguments passed to the internals this step calls:
+\code{\link{filter_background}}, \code{\link{filter_total_snr}},
+\code{\link{find_isotope_envelopes}}, \code{\link{find_adduct_groups}},
+\code{\link{find_polymer_chains}} and \code{drop_incomplete_groups}. Every argument
+those take is already a parameter of this function, so \code{...} is here for
+consistency with the other steps rather than to reach anything new; an unrecognised
+name is an error rather than a silent no-op.}
 }
 \value{
 Invisible list with the matrix, the surviving m/z, and feature counts.
