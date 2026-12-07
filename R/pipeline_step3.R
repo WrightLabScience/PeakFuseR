@@ -2,42 +2,8 @@
 #'
 #' Reads the QC CSV from Step 2, joins all passing replicates per strain
 #' pair, pools every joined peak (samples and blanks) into a single 1D GMM
-#' clustering that assigns each peak to a master feature, and builds a sparse
+#' clustering (along m/z) that assigns each peak to a master m/z feature, and builds a sparse
 #' sample-by-feature matrix directly from those assignments.
-#'
-#' @section Background subtraction:
-#' Where blanks are supplied, a feature is kept only if at least one sample's signal is
-#' significantly above the background. The two sides are estimated differently.
-#'
-#' Medium background is present in every blank injection by construction, so a blank
-#' reporting no peak has measured a value below the Step 1 cutoff. The background mean is
-#' therefore the censored maximum likelihood estimate over all blank injections
-#' (\code{\link{fit_censored_normal}}), and the upper bound of its confidence interval is
-#' the bar. Where no blank detected the feature there is no evidence against it and no bar
-#' is imposed.
-#'
-#' In a sample, a non-detection is treated as a true absence rather than as a value below
-#' the cutoff, so each sample's mean is the ordinary mean of its detecting replicates,
-#' uncorrected. The lower bound of its confidence interval is compared against the bar, on
-#' a per sample basis, so that a compound found in one sample is not penalised against the
-#' samples that do not contain it.
-#'
-#' Both quantities the comparison needs are measured from the data before subtraction
-#' begins. The censoring point is the floor of the lowest log SNR surviving into the peak
-#' lists, which recovers the SNR threshold set in Step 1 since Step 1 discards everything
-#' below it. The within-feature standard deviation is the median spread of a feature's log
-#' SNR across replicate injections of the same sample, taken over features that sample
-#' detected in every replicate, where nothing has been censored.
-#'
-#' Writing \eqn{c} for the censoring point and \eqn{k} for how many of \eqn{n} blanks
-#' detected the feature, the background mean \eqn{\mu} maximises
-#' \deqn{\log L(\mu) = \sum_{detected} \log \phi(x_i; \mu, \sigma) +
-#'       (n - k) \log \Phi((c - \mu) / \sigma).}
-#' The first term pulls \eqn{\mu} towards the mean of what was seen and the second pulls
-#' it down, since the more injections came back empty the lower \eqn{\mu} has to be to
-#' explain them. A plain fold change over the detected blanks has no second term, so it
-#' credits a feature seen in one blank of eight with far more background than the evidence
-#' supports, and the overstatement grows as detections become sparser.
 #'
 #' @param qc_path Character: path to the QC CSV from Step 2.
 #' @param output_path Character: path for the output sparse matrix RDS.
@@ -54,11 +20,9 @@
 #'   the matrix rows, that a feature must reach to be kept.
 #' @param cross_sample_coef_fallback Numeric: relative m/z SD used when both the
 #'   cross-sample and pooled-m/z estimates fail. Default 5e-6 (5 ppm).
-#' @param blank_conf Numeric: confidence level for both intervals. Default 0.95.
-#'   The pooled blanks travel with the matrix as their own row, no feature is dropped, and
-#'   the measured sigma and censoring point are written alongside the output for
-#'   \code{\link{filter_feature_matrix}} to use. Default FALSE, which keeps the historical
-#'   behaviour of subtracting in this step.
+#' @param blank_conf Numeric: confidence level recorded for Step 4 to use as its default
+#'   when it compares the sample and blank intervals. Default 0.95. Step 3 only records it;
+#'   \code{\link{filter_background}} is where it takes effect.
 #' @param join_window_size,min_quality_replicates,max_replicates,min_detected
 #'   Replicate-joining parameters (see \code{join_replicates}); \code{max_replicates = Inf} keeps all replicates.
 #' @param centroid_window_size Numeric: cross-sample centroiding GMM window (Da).
@@ -123,7 +87,7 @@ build_feature_matrix <- function(qc_path,
   ##############################
   # Read QC and filter
   ##############################
-  qc <- data.table::fread(qc_path)
+  qc <- fread(qc_path)
   passing <- qc[passes_qc == TRUE]
   log_message(paste("QC replicates:", nrow(qc), "| Passing:", nrow(passing)),
               step = "step3")
@@ -132,15 +96,13 @@ build_feature_matrix <- function(qc_path,
   is_blank <- passing$strain1 == -1L & passing$strain2 == -1L
   blank_files <- passing$replicate_file[is_blank]
   # Step 2 calibrates blanks against the same global reference as the samples, so their
-  # shifts must be applied here too. Without this the blanks sit on the uncalibrated m/z
-  # axis while the samples have moved, and blank peaks stop lining up with the sample
-  # features they are supposed to veto.
+  # shifts must be applied here too.
   blank_shifts <- passing$ppm_shift[is_blank]
   blank_shifts[is.na(blank_shifts)] <- 0
   sample_qc <- passing[!is_blank]
 
   # Drop grossly degraded sample replicates (peak count a small fraction of the
-  # dataset median) -- data-adaptive so it travels across datasets. n_peaks is
+  # dataset median). n_peaks is
   # computed from the replicate files if the QC CSV does not carry it.
   peak_frac <- min_replicate_peak_frac
   if (peak_frac > 0 && nrow(sample_qc) > 0L) {
@@ -148,7 +110,7 @@ build_feature_matrix <- function(qc_path,
       sample_qc[, n_peaks := vapply(replicate_file, function(f)
         tryCatch(length(readRDS(f)$mz), error = function(e) NA_integer_), integer(1))]
     }
-    med_peaks <- stats::median(sample_qc$n_peaks, na.rm = TRUE)
+    med_peaks <- median(sample_qc$n_peaks, na.rm = TRUE)
     n0 <- nrow(sample_qc)
     sample_qc <- sample_qc[is.na(n_peaks) | n_peaks >= peak_frac * med_peaks]
     log_message(paste("  Dropped", n0 - nrow(sample_qc),
@@ -159,14 +121,13 @@ build_feature_matrix <- function(qc_path,
   ##############################
   # Group by strain pair and join replicates
   ##############################
-  sample_groups <- sample_qc[, .(rep_files   = list(replicate_file),
-                                 ppm_shifts  = list(ppm_shift),
+  sample_groups <- sample_qc[, .(rep_files = list(replicate_file),
+                                 ppm_shifts = list(ppm_shift),
                                  mass_shifts = list(mass_shift),
-                                 n_reps      = .N),
+                                 n_reps = .N),
                              by = .(strain1, strain2)]
   # Filter to min quality replicates
   sample_groups <- sample_groups[n_reps >= min_quality_replicates]
-  # Cap at max_replicates
   if (is.finite(max_replicates)) {
     sample_groups[n_reps > max_replicates,
                   `:=`(rep_files = lapply(rep_files, head, max_replicates),
@@ -175,9 +136,6 @@ build_feature_matrix <- function(qc_path,
                        n_reps = max_replicates)]
   }
 
-  # Without a surviving pair there is nothing to estimate cross-sample m/z dispersion from,
-  # and the failure surfaces much later as an opaque error out of the variance model. The
-  # usual cause is a QC gate too strict for the dataset, so name the gates here.
   if (nrow(sample_groups) == 0L)
     stop("no sample group has at least ", min_quality_replicates, " replicates passing QC, ",
          "so there is nothing to join.\n  Of ", nrow(qc), " rows in the QC table, ",
@@ -188,9 +146,7 @@ build_feature_matrix <- function(qc_path,
   log_message(paste("Joining", nrow(sample_groups), "strain pairs"),
               step = "step3")
 
-  # The replicate x feature matrix is written by default: Step 4's pooled_censored rule
-  # needs it, so leaving it out makes Step 4 fail. An explicit path overrides the derived
-  # one, and write_replicate_matrix = FALSE skips it.
+  # The replicate x feature matrix is written by default as it is required by Step 4.
   if (is.null(replicate_matrix_path) && isTRUE(write_replicate_matrix)) {
     replicate_matrix_path <- sub("_matrix_[^.]*\\.RDS$", "_replicate_matrix.RDS", output_path)
     if (identical(replicate_matrix_path, output_path))
@@ -201,15 +157,15 @@ build_feature_matrix <- function(qc_path,
   ###### per-strain processing as a function for mclapply ######
   process_one_strain <- function(i) {
     g <- sample_groups[i]
-    reps   <- g$rep_files[[1L]]
+    reps <- g$rep_files[[1L]]
     shifts <- g$ppm_shifts[[1L]]
 
     ###### load replicates and apply ppm-multiplicative calibration ######
-    mz_list  <- vector("list", length(reps))
+    mz_list <- vector("list", length(reps))
     log_snr_list <- vector("list", length(reps))
     for (ri in seq_along(reps)) {
       spec <- readRDS(reps[ri])
-      mz_list[[ri]]  <- spec$mz * (1 + shifts[ri] * 1e-6)
+      mz_list[[ri]] <- spec$mz * (1 + shifts[ri] * 1e-6)
       log_snr_list[[ri]] <- spec$log_snr
     }
 
@@ -230,11 +186,11 @@ build_feature_matrix <- function(qc_path,
     if (is.null(joined)) return(NULL)
 
     vals <- switch(value_type,
-                   "probability"   = joined$prob,
-                   "mean_log_snr"  = joined$log_snr,
-                   "log_snr"       = joined$log_snr,
+                   "probability" = joined$prob,
+                   "mean_log_snr" = joined$log_snr,
+                   "log_snr" = joined$log_snr,
                    "total_log_snr" = joined$total_log_snr,
-                   "fraction"      = joined$n_detected / joined$n_replicates,
+                   "fraction" = joined$n_detected / joined$n_replicates,
                    joined$prob
     )
 
@@ -270,20 +226,20 @@ build_feature_matrix <- function(qc_path,
   }
 
   ###### unpack results, dropping any NULL (failed strains) ######
-  ok_idx        <- which(!sapply(results, is.null))
-  all_mz        <- lapply(results[ok_idx], `[[`, "mz")
-  all_values    <- lapply(results[ok_idx], `[[`, "values")
-  all_ndet      <- lapply(results[ok_idx], `[[`, "n_detected")
+  ok_idx <- which(!sapply(results, is.null))
+  all_mz <- lapply(results[ok_idx], `[[`, "mz")
+  all_values <- lapply(results[ok_idx], `[[`, "values")
+  all_ndet <- lapply(results[ok_idx], `[[`, "n_detected")
   sample_labels <- sapply(results[ok_idx], `[[`, "label")
-  all_rep_ls    <- lapply(results[ok_idx], `[[`, "rep_log_snr_matrix")
+  all_rep_ls <- lapply(results[ok_idx], `[[`, "rep_log_snr_matrix")
   all_rep_stems <- lapply(results[ok_idx], `[[`, "rep_stems")
 
   ##############################
   # Join blanks (pooled into the same clustering as the samples)
   ##############################
-  blank_mz   <- numeric(0)
-  blank_val  <- numeric(0)
-  blank_ndet <- integer(0)   # blank injections each pooled blank peak was detected in
+  blank_mz <- numeric(0)
+  blank_val <- numeric(0)
+  blank_ndet <- integer(0) # blank injections each pooled blank peak was detected in
   blank_min_log_snr <- numeric(0)
   if (length(blank_files) > 0L) {
     blank_mz_list <- vector("list", length(blank_files))
@@ -311,23 +267,23 @@ build_feature_matrix <- function(qc_path,
                           paste(format(length(blank_joined$mz), big.mark = ","), "features")),
                   step = "step3")
       if (!is.null(blank_joined)) {
-        blank_mz   <- blank_joined$mz
+        blank_mz <- blank_joined$mz
         blank_ndet <- as.integer(blank_joined$n_detected)
         blank_val <- switch(value_type,
-                            "probability"   = blank_joined$prob,
-                            "mean_log_snr"  = blank_joined$log_snr,
-                            "log_snr"       = blank_joined$log_snr,
+                            "probability" = blank_joined$prob,
+                            "mean_log_snr" = blank_joined$log_snr,
+                            "log_snr" = blank_joined$log_snr,
                             "total_log_snr" = blank_joined$total_log_snr,
-                            "fraction"      = blank_joined$n_detected /
+                            "fraction" = blank_joined$n_detected /
                                                 blank_joined$n_replicates,
                             blank_joined$prob)
       }
     } else {
-      blank_mz   <- blank_mz_list[[1L]]
+      blank_mz <- blank_mz_list[[1L]]
       blank_ndet <- rep(1L, length(blank_mz))   # one blank file: every peak is seen once
       blank_val <- switch(value_type,
-                          "mean_log_snr"  = blank_log_snr_list[[1L]],
-                          "log_snr"       = blank_log_snr_list[[1L]],
+                          "mean_log_snr" = blank_log_snr_list[[1L]],
+                          "log_snr" = blank_log_snr_list[[1L]],
                           "total_log_snr" = blank_log_snr_list[[1L]],
                           rep(1, length(blank_mz_list[[1L]])))
     }
@@ -335,20 +291,18 @@ build_feature_matrix <- function(qc_path,
   has_blanks <- length(blank_mz) > 0L
 
   ##############################
-  # Pool samples + blanks; one 1D GMM clustering assigns every peak a feature
+  # Pool samples + blanks. 1D GMM clustering assigns every peak a feature
   ##############################
   log_message("Finding global centroid features", step = "step3")
   n_samples <- length(all_mz)
-  samp_mz   <- unlist(all_mz)
-  samp_val  <- unlist(all_values)
-  samp_ndet <- unlist(all_ndet)                           # K (detecting replicates) per per-strain feature
-  samp_src  <- rep(seq_len(n_samples), lengths(all_mz))   # matrix row; blanks = 0
-
-  pool_mz   <- c(samp_mz, blank_mz)
-  pool_val  <- c(samp_val, blank_val)
-  # For samples this is K (detecting replicates per per-strain feature); for blanks it is the number
+  samp_mz <- unlist(all_mz)
+  samp_val <- unlist(all_values)
+  samp_ndet <- unlist(all_ndet) # K (detecting replicates) per per-strain feature
+  samp_src <- rep(seq_len(n_samples), lengths(all_mz))   # matrix row; blanks = 0
+  pool_mz <- c(samp_mz, blank_mz)
+  pool_val <- c(samp_val, blank_val)
   pool_ndet <- c(samp_ndet, blank_ndet)
-  pool_src  <- c(samp_src, rep(0L, length(blank_mz)))
+  pool_src <- c(samp_src, rep(0L, length(blank_mz)))
 
   # Estimate the cross-sample m/z coefficient from SAMPLE points only, so
   # peak-rich blanks do not widen the estimated within-feature m/z SD.
@@ -376,7 +330,7 @@ build_feature_matrix <- function(qc_path,
                                return_assignments = TRUE,
                                progress = TRUE),
                           dots, find_true_centroids_parallel))
-  assigned  <- fc$assigned
+  assigned <- fc$assigned
   assigned[, src := pool_src[orig_index]]
   assigned[, ndet := pool_ndet[orig_index]]  # K per (per-strain feature) carried through
   master_mz <- fc$centroids$mz               # feature == row index, m/z-sorted
@@ -387,9 +341,8 @@ build_feature_matrix <- function(qc_path,
   # Build feature matrix directly from cluster assignments
   ##############################
   log_message("Building feature matrix", step = "step3")
-  # Aggregation across peaks a sample contributes to one feature: additive for
-  # total log SNR, otherwise max (bounded probability / fraction / log SNR).
-  agg_fun <- if (identical(value_type, "total_log_snr")) sum else max
+  # Aggregation across peaks a sample contributes to one feature.
+  agg_fun <- if (identical(value_type, "total_log_snr")) log_sum_exp else max
   M <- matrix(0, nrow = n_samples, ncol = n_features_pre)
   samp_assigned <- assigned[src > 0L]
   if (nrow(samp_assigned) > 0L) {
@@ -408,26 +361,19 @@ build_feature_matrix <- function(qc_path,
   rownames(Kmat) <- sample_labels
 
   ##############################
-  # Parameters for background subtraction, measured from this dataset
+  # Parameters for background subtraction, measured from the data
   ##############################
-  # Censoring point: Step 1 discards every ion below the user's SNR threshold, so the
-  # lowest log SNR surviving into these peak lists sits just above it. Taking the floor of
-  # that value recovers the threshold itself, and does so from the data, so it always
-  # matches whatever Step 1 was run with.
+  # Censoring point: Step 1 discards every ion below the user's SNR threshold.
   blank_censor <- floor(min(c(vapply(results[ok_idx], `[[`, numeric(1), "min_log_snr"),
                               if (length(blank_min_log_snr)) blank_min_log_snr else Inf),
                             na.rm = TRUE))
 
   # Within-feature SD: the spread of a feature's log SNR across replicate injections of
   # the same sample, taken over features that sample detected in EVERY replicate, where
-  # nothing has been censored and the ordinary SD is therefore unbiased. The median over
+  # nothing has been censored and the SD is therefore unbiased. The median over
   # all such features is used, so a few unusually variable features cannot move it.
-  #
-  # Measured on the MASTER features, which is the basis the filter compares on. Grouping by
-  # each sample's own joined features instead gives a materially different answer, since
-  # cross-sample centroiding regroups them: on AED, 0.516 against 0.483 for the same samples.
   lens_s <- lengths(all_mz)
-  offs_s <- c(0L, cumsum(utils::head(lens_s, -1L)))
+  offs_s <- c(0L, cumsum(head(lens_s, -1L)))
   sa_s <- assigned[src > 0L]
   sa_s[, j := orig_index - offs_s[src]]        # index within that sample's emitted features
   n_reps_row <- vapply(results[ok_idx], `[[`, numeric(1), "n_reps")
@@ -439,7 +385,7 @@ build_feature_matrix <- function(qc_path,
     # a replicate can map onto one master feature twice; the replicate matrix takes the
     # max in that case, so take it here too
     d <- d[, .(v = max(rep_log_snr)), by = .(feature, rep_id)]
-    full <- d[, .(k = .N, s = stats::sd(v)), by = feature][k == n_reps_row[i]]
+    full <- d[, .(k = .N, s = sd(v)), by = feature][k == n_reps_row[i]]
     full$s
   }))
   rep_sds <- rep_sds[is.finite(rep_sds)]
@@ -449,7 +395,7 @@ build_feature_matrix <- function(qc_path,
   if (length(rep_sds) < 50L)
     log_message(paste("  WARNING: within-feature SD measured from only", length(rep_sds),
                       "fully-detected features"), step = "step3", level = "WARN")
-  blank_sigma <- stats::median(rep_sds)
+  blank_sigma <- median(rep_sds)
   log_message(paste0("  Background parameters measured: sigma = ", signif(blank_sigma, 4),
                      " over ", length(rep_sds), " fully-detected features, censoring point = ",
                      signif(blank_censor, 4)), step = "step3")
@@ -520,11 +466,11 @@ build_feature_matrix <- function(qc_path,
   if (want_rep) {
     log_message("Building replicate x feature matrix", step = "step3")
     lens <- lengths(all_mz)                       # emitted clusters per strain
-    offs <- c(0L, cumsum(utils::head(lens, -1L)))        # pool offset per strain (blanks pooled after)
+    offs <- c(0L, cumsum(head(lens, -1L)))        # pool offset per strain (blanks pooled after)
     sa <- assigned[src > 0L]
     sa[, j := orig_index - offs[src]]             # within-strain emitted feature_index
     rep_lens <- lengths(all_rep_stems)
-    rep_offs <- c(0L, cumsum(utils::head(rep_lens, -1L)))
+    rep_offs <- c(0L, cumsum(head(rep_lens, -1L)))
     rep_row_labels <- unlist(all_rep_stems)
     R <- length(rep_row_labels)
     triplets <- vector("list", length(all_rep_ls))
@@ -534,11 +480,11 @@ build_feature_matrix <- function(qc_path,
       fl <- sa[src == si, .(feature_index = j, feature)]
       rl2 <- merge(rl, fl, by = "feature_index")
       if (nrow(rl2) == 0L) next
-      triplets[[si]] <- data.table::data.table(row = rep_offs[si] + rl2$rep_id,
+      triplets[[si]] <- data.table(row = rep_offs[si] + rl2$rep_id,
                                                col = rl2$feature,
-                                               v   = rl2$rep_log_snr)
+                                               v = rl2$rep_log_snr)
     }
-    trip <- data.table::rbindlist(triplets)
+    trip <- rbindlist(triplets)
     cell <- trip[, .(v = max(v)), by = .(row, col)]   # aggregate if a rep maps twice
     repM <- Matrix::sparseMatrix(i = cell$row, j = cell$col, x = cell$v,
                                  dims = c(R, n_features_pre))

@@ -34,7 +34,7 @@ build_global_reference <- function(file_paths,
   res <- vector("list", n)
   for (i in seq_along(file_paths)) {
     r <- readRDS(file_paths[i])
-    res[[i]] <- utils::head(r$mz[order(r$log_snr, decreasing = TRUE)], top_n_peaks)
+    res[[i]] <- head(r$mz[order(r$log_snr, decreasing = TRUE)], top_n_peaks)
   }
   all_mz <- unlist(res)
   file_idx <- rep(seq_along(file_paths), lengths(res))
@@ -44,9 +44,9 @@ build_global_reference <- function(file_paths,
                                     window_size = window_size,
                                     metric = metric)
   clusters <- gmm_result$clusters
-  dt <- data.table::data.table(mz = all_mz, cluster = clusters, file_idx = file_idx)
+  dt <- data.table(mz = all_mz, cluster = clusters, file_idx = file_idx)
   ref <- dt[, .(mz = mean(mz), frequency = uniqueN(file_idx)), by = cluster]
-  data.table::setorder(ref, mz)
+  setorder(ref, mz)
   min_obs <- ceiling(n * min_frequency_fraction)
   w <- ref$frequency >= min_obs
   log_message(paste("  GMM clusters:", nrow(ref), "| Passing frequency filter:",
@@ -95,7 +95,7 @@ calibrate_to_reference <- function(mz, log_snr, ref_mz, ref_freq,
   # Filter to within ppm tolerance
   w <- which(abs(mz - ref_mz[m]) / pmin(mz, ref_mz[m]) * 1e6 < ppm)
   # Select top-N by log_SNR
-  w <- utils::head(w[order(log_snr[w], decreasing = TRUE)], top_n)
+  w <- head(w[order(log_snr[w], decreasing = TRUE)], top_n)
 
   if (length(w) == 0L) return(list(ppm_shift = 0,
                                    mass_shift = 0,

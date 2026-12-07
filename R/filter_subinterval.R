@@ -30,23 +30,23 @@ filter_by_replicate_scan_fraction <- function(dat,
             length(min_fraction) == 1L,
             min_fraction >= 0, min_fraction <= 1)
   required <- c("full_scan", "sim_window", "replicate_scan", cluster_col)
-  missing  <- setdiff(required, names(dat))
+  missing <- setdiff(required, names(dat))
   if (length(missing))
     stop("dat is missing required columns: ", paste(missing, collapse = ", "))
   
   ###### per (cluster, full_scan, sim_window) numerator ######
   per_cell_num <- dat[!is.na(get(cluster_col)),
-                      .(n_si_in_cell = data.table::uniqueN(replicate_scan)),
+                      .(n_si_in_cell = uniqueN(replicate_scan)),
                       by = c(cluster_col, "full_scan", "sim_window")]
   
   ###### per (full_scan, sim_window) denominator ######
-  per_cell_den <- dat[, .(total_si = data.table::uniqueN(replicate_scan)),
+  per_cell_den <- dat[, .(total_si = uniqueN(replicate_scan)),
                       by = .(full_scan, sim_window)]
   
   per_cell <- merge(per_cell_num, per_cell_den,
                     by = c("full_scan", "sim_window"), all.x = TRUE)
   
-  cluster_info <- per_cell[, .(n_si     = sum(n_si_in_cell),
+  cluster_info <- per_cell[, .(n_si = sum(n_si_in_cell),
                                total_si = sum(total_si)),
                            by = c(cluster_col)]
   cluster_info[, fraction := n_si / total_si]
@@ -54,7 +54,7 @@ filter_by_replicate_scan_fraction <- function(dat,
   keep <- cluster_info[fraction >= min_fraction, get(cluster_col)]
   n_total <- nrow(cluster_info)
   list(keep_clusters = keep,
-       cluster_info  = cluster_info,
-       n_removed     = n_total - length(keep),
-       n_total       = n_total)
+       cluster_info = cluster_info,
+       n_removed = n_total - length(keep),
+       n_total = n_total)
 }

@@ -2,7 +2,7 @@
 #'
 #' Given data observed only within bounds \code{[a, b]} of a normal
 #' distribution, returns the mean and SD that maximize the truncated normal
-#' log-likelihood. Uses \code{stats::optim} with Nelder-Mead on the
+#' log-likelihood. Uses \code{optim} with Nelder-Mead on the
 #' \code{log(sigma)} parameterization, which is robust across a wide range
 #' of bound widths relative to the data spread (an EM-style implementation
 #' was numerically unstable when bounds were wide vs. sigma).
@@ -34,22 +34,22 @@ fit_truncated_normal <- function(x, a, b, maxit = 1000) {
     mu <- par[1]
     sigma <- exp(par[2])
     
-    Z <- stats::pnorm(b, mu, sigma) - stats::pnorm(a, mu, sigma)
+    Z <- pnorm(b, mu, sigma) - pnorm(a, mu, sigma)
     if (Z < 1e-300) return(1e10)
     
-    ll <- sum(stats::dnorm(x, mu, sigma, log = TRUE)) - n * log(Z)
+    ll <- sum(dnorm(x, mu, sigma, log = TRUE)) - n * log(Z)
     -ll
   }
   
   mu0 <- mean(x)
-  sigma0 <- stats::sd(x)
+  sigma0 <- sd(x)
   if (is.na(sigma0) || sigma0 < 1e-15) {
     finite_b <- ifelse(is.finite(b), b, mu0 + 1)
     finite_a <- ifelse(is.finite(a), a, mu0 - 1)
     sigma0 <- (finite_b - finite_a) / 4
   }
   
-  fit <- stats::optim(
+  fit <- optim(
     par = c(mu0, log(sigma0)),
     fn = nll,
     method = "Nelder-Mead",
@@ -108,10 +108,10 @@ initialize_var_coefs_fast <- function(x,
   ndim <- ncol(x)
   if (ndim == 2L && any(x[, 2] > 12))
     stop("Please check that SNR values have been logged.")
-  x_dt <- data.table::as.data.table(x[, 1, drop = FALSE])
-  data.table::setnames(x_dt, "mz")
+  x_dt <- as.data.table(x[, 1, drop = FALSE])
+  setnames(x_dt, "mz")
   if (ndim >= 2L) x_dt[, log_snr := x[, 2]]
-  data.table::setorder(x_dt, mz)
+  setorder(x_dt, mz)
   rng <- seq(min(x_dt$mz), max(x_dt$mz), by = interval_size)
   x_dt[, window := findInterval(mz, rng, rightmost.closed = FALSE,
                                 all.inside = TRUE)]
@@ -139,7 +139,7 @@ initialize_var_coefs_fast <- function(x,
   )
   valid_windows <- window_stats[eval(filter_expr)]
   if (ndim >= 2L) valid_windows <- valid_windows[min_log_snr >= clus_log_snr_thresh]
-  data.table::setorder(valid_windows, window)
+  setorder(valid_windows, window)
   valid_windows[, cluster := .I]
   if (nrow(valid_windows) == 0) {
     warning("No valid windows found based on the provided thresholds.")
@@ -147,8 +147,7 @@ initialize_var_coefs_fast <- function(x,
     return(c(mz_quantile = NA, log_snr_quantile = NA))
   }
   x_dt[valid_windows, on = "window", cluster := i.cluster]
-  # Carry window edges onto each row so we can pass them to the truncated
-  # MLE. This is the key change from the old version, which used naive sd().
+  # carry the window edges onto each row, so they can be passed to the truncated MLE
   x_dt[valid_windows, on = "window", `:=`(
     win_lower = i.lower_edge, win_upper = i.upper_edge)]
   
@@ -159,17 +158,17 @@ initialize_var_coefs_fast <- function(x,
     }, by = cluster]
   } else {
     cluster_stats <- x_dt[!is.na(cluster), {
-      mz_fit  <- fit_truncated_normal(mz, a = win_lower[1], b = win_upper[1])
+      mz_fit <- fit_truncated_normal(mz, a = win_lower[1], b = win_upper[1])
       log_snr_fit <- fit_truncated_normal(log_snr, a = clus_log_snr_thresh, b = Inf)
-      .(mz_mean = mz_fit["mu"],   mz_sigma  = mz_fit["sigma"],
+      .(mz_mean = mz_fit["mu"], mz_sigma = mz_fit["sigma"],
         log_snr_mean = log_snr_fit["mu"], log_snr_sigma = log_snr_fit["sigma"])
     }, by = cluster]
   }
   
-  q1 <- stats::quantile(cluster_stats$mz_sigma / cluster_stats$mz_mean,
+  q1 <- quantile(cluster_stats$mz_sigma / cluster_stats$mz_mean,
                  probs = percentile / 100, na.rm = TRUE)
   if (ndim == 1L) return(unname(q1))
-  q2 <- stats::quantile(cluster_stats$log_snr_sigma,
+  q2 <- quantile(cluster_stats$log_snr_sigma,
                  probs = percentile / 100, na.rm = TRUE)
   unname(c(q1, q2))
 }
@@ -225,7 +224,7 @@ initialize_var_coefs_cross_sample <- function(x, group_ids,
   }
   
   group_ids <- as.integer(group_ids)
-  n_groups <- length(unique(group_ids))
+  n_groups <- uniqueN(group_ids)
   if (is.null(k_floor)) {
     k_floor <- max(k_floor_min, as.integer(ceiling(n_groups / 2)))
   }
@@ -233,7 +232,7 @@ initialize_var_coefs_cross_sample <- function(x, group_ids,
   
   ord <- order(x[, 1])
   mz_sorted <- x[ord, 1]
-  g_sorted  <- group_ids[ord]
+  g_sorted <- group_ids[ord]
   n <- length(mz_sorted)
   if (n < k_floor) {
     warning("Not enough points to form k_floor-groups.")
@@ -254,7 +253,7 @@ initialize_var_coefs_cross_sample <- function(x, group_ids,
       win_mz <- mz_sorted[i:(i + K - 1L)]
       win_spread_ppm <- (max(win_mz) - min(win_mz)) / mean(win_mz) * 1e6
       if (win_spread_ppm < clus_ppm_thresh) {
-        rs <- stats::sd(win_mz) / mean(win_mz)
+        rs <- sd(win_mz) / mean(win_mz)
         if (is.finite(rs)) {
           n_recorded <- n_recorded + 1L
           rel_sds[n_recorded] <- rs
@@ -272,7 +271,7 @@ initialize_var_coefs_cross_sample <- function(x, group_ids,
   }
   
   length(rel_sds) <- n_recorded
-  q <- stats::quantile(rel_sds, probs = percentile / 100, na.rm = TRUE)
+  q <- quantile(rel_sds, probs = percentile / 100, na.rm = TRUE)
   unname(q)
 }
 

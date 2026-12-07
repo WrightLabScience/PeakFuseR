@@ -48,11 +48,9 @@ the feature), "total_log_snr" (the lnSNR summed over all replicates), "probabili
 (the fitted detection probability) or "fraction" (the fraction of replicates in which
 the feature was detected). "log_snr" aliases "mean_log_snr".}
 
-\item{blank_conf}{Numeric: confidence level for both intervals. Default 0.95.
-The pooled blanks travel with the matrix as their own row, no feature is dropped, and
-the measured sigma and censoring point are written alongside the output for
-\code{\link{filter_feature_matrix}} to use. Default FALSE, which keeps the historical
-behaviour of subtracting in this step.}
+\item{blank_conf}{Numeric: confidence level recorded for Step 4 to use as its default
+when it compares the sample and blank intervals. Default 0.95. Step 3 only records it;
+\code{\link{filter_background}} is where it takes effect.}
 
 \item{cross_sample_coef_fallback}{Numeric: relative m/z SD used when both the
 cross-sample and pooled-m/z estimates fail. Default 5e-6 (5 ppm).}
@@ -84,42 +82,6 @@ Invisible list with matrix, master_mz, and feature counts.
 \description{
 Reads the QC CSV from Step 2, joins all passing replicates per strain
 pair, pools every joined peak (samples and blanks) into a single 1D GMM
-clustering that assigns each peak to a master feature, and builds a sparse
+clustering (along m/z) that assigns each peak to a master m/z feature, and builds a sparse
 sample-by-feature matrix directly from those assignments.
 }
-\section{Background subtraction}{
-
-Where blanks are supplied, a feature is kept only if at least one sample's signal is
-significantly above the background. The two sides are estimated differently.
-
-Medium background is present in every blank injection by construction, so a blank
-reporting no peak has measured a value below the Step 1 cutoff. The background mean is
-therefore the censored maximum likelihood estimate over all blank injections
-(\code{\link{fit_censored_normal}}), and the upper bound of its confidence interval is
-the bar. Where no blank detected the feature there is no evidence against it and no bar
-is imposed.
-
-In a sample, a non-detection is treated as a true absence rather than as a value below
-the cutoff, so each sample's mean is the ordinary mean of its detecting replicates,
-uncorrected. The lower bound of its confidence interval is compared against the bar, on
-a per sample basis, so that a compound found in one sample is not penalised against the
-samples that do not contain it.
-
-Both quantities the comparison needs are measured from the data before subtraction
-begins. The censoring point is the floor of the lowest log SNR surviving into the peak
-lists, which recovers the SNR threshold set in Step 1 since Step 1 discards everything
-below it. The within-feature standard deviation is the median spread of a feature's log
-SNR across replicate injections of the same sample, taken over features that sample
-detected in every replicate, where nothing has been censored.
-
-Writing \eqn{c} for the censoring point and \eqn{k} for how many of \eqn{n} blanks
-detected the feature, the background mean \eqn{\mu} maximises
-\deqn{\log L(\mu) = \sum_{detected} \log \phi(x_i; \mu, \sigma) +
-      (n - k) \log \Phi((c - \mu) / \sigma).}
-The first term pulls \eqn{\mu} towards the mean of what was seen and the second pulls
-it down, since the more injections came back empty the lower \eqn{\mu} has to be to
-explain them. A plain fold change over the detected blanks has no second term, so it
-credits a feature seen in one blank of eight with far more background than the evidence
-supports, and the overstatement grows as detections become sparser.
-}
-

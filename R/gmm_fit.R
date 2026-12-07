@@ -45,8 +45,10 @@ model.fit_fast <- function(x, model_coefs, sigma_multiplier, mz_penalty,
     }
   } else {
     get_LL_values <- function(m_obj, indices) {
-      dat_x <- m_obj$spec[indices, 1]; dat_y <- m_obj$spec[indices, 2]
-      mu_x <- m_obj$mu[indices, 1]; mu_y <- m_obj$mu[indices, 2]
+      dat_x <- m_obj$spec[indices, 1]
+      dat_y <- m_obj$spec[indices, 2]
+      mu_x <- m_obj$mu[indices, 1]
+      mu_y <- m_obj$mu[indices, 2]
       vx <- m_obj$sigma_var_x[indices] * sigma_multiplier[1]
       vy <- m_obj$sigma_var_y[indices] * sigma_multiplier[2]
       ldet <- log(vx * vy)
@@ -102,13 +104,15 @@ model.fit_fast <- function(x, model_coefs, sigma_multiplier, mz_penalty,
     for (j in seq_len(n_clus_merge)) {
       id1 <- cluster_indices[j, 1]
       id2 <- cluster_indices[j, 2]
-      r1 <- cand_rows[j, 1]; r2 <- cand_rows[j, 2]
+      r1 <- cand_rows[j, 1]
+      r2 <- cand_rows[j, 2]
       idx1 <- m$point_indices[[id1]]
       idx2 <- m$point_indices[[id2]]
       all_idx <- c(idx1, idx2)
       mu_x1 <- cluster_reps[r1, 2]
       mu_x2 <- cluster_reps[r2, 2]
-      n1 <- length(idx1); n2 <- length(idx2)
+      n1 <- length(idx1)
+      n2 <- length(idx2)
       wt_mu_x <- (mu_x1 * n1 + mu_x2 * n2) / (n1 + n2)
       dat_x <- m$spec[all_idx, 1]
       new_vx <- ((wt_mu_x * m$model_coefs[1])^2) * sigma_multiplier[1]
@@ -135,7 +139,8 @@ model.fit_fast <- function(x, model_coefs, sigma_multiplier, mz_penalty,
     }
     best_pair <- cluster_indices[best_merge_idx, ]
     m <- merge_clusters_fast(m, cluster_reps, best_pair)
-    id1 <- best_pair[1]; id2 <- best_pair[2]
+    id1 <- best_pair[1]
+    id2 <- best_pair[2]
     if (!is.null(m$point_indices[[id1]])) {
       kept_id <- id1
       gone_id <- id2

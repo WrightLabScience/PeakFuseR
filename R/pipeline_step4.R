@@ -24,9 +24,7 @@ ndetected_path_for <- function(matrix_path) {
 #'
 #' Nothing is subtracted: the operation decides which features clear the bar and returns
 #' that as a mask. The background operation of Step 4, separated from the file handling so it can be
-#' tested and reused on matrices already in memory. Returns the keep mask rather than a
-#' subset matrix, so a caller can combine it with the other Step 4 operations before
-#' anything is dropped.
+#' tested and reused on matrices already in memory.
 #'
 #' @section The background side:
 #' Medium is present in every blank injection, so a blank reporting no peak has measured a
@@ -44,7 +42,12 @@ ndetected_path_for <- function(matrix_path) {
 #' @param group_means Numeric matrix: groups by features, from Step 3.
 #' @param n_detected Integer matrix: detecting replicate counts, same shape.
 #' @param blank_row Integer or NA: row holding the pooled blanks.
-#' @param params List: the background parameters Step 3 measured.
+#' @param params List: the background parameters Step 3 measured, namely the censoring
+#'   point and the within-feature standard deviation. The censoring point is the floor of the
+#'   lowest log SNR surviving into the peaklists, which recovers the SNR threshold set in
+#'   Step 1, since Step 1 discards everything below it. The standard deviation is the median
+#'   spread of a feature's log SNR across replicate injections of the same sample, taken over
+#'   features that sample detected in every replicate, where nothing has been censored.
 #' @param sample_wells Matrix: replicate by feature lnSNR, pooled for the sample estimate.
 #' @param blank_conf Numeric or NULL: confidence level of the two intervals compared,
 #'   defaulting to the one Step 3 used. A feature shared by blanks and samples is retained
@@ -54,7 +57,7 @@ ndetected_path_for <- function(matrix_path) {
 #' @export
 filter_background <- function(group_means, n_detected, blank_row, params,
                                 sample_wells = NULL, blank_conf = NULL) {
-  if (is.null(blank_conf)) blank_conf <- params$blank_conf
+  blank_conf <- blank_conf %||% params$blank_conf
   n_features <- ncol(group_means)
   sample_rows <- setdiff(seq_len(nrow(group_means)), blank_row)
 
@@ -92,8 +95,7 @@ filter_background <- function(group_means, n_detected, blank_row, params,
 #' samples and one seen strongly in a single sample are both retained, and a feature seen
 #' once and faintly is not. The threshold is given as an SNR and compared on the log scale,
 #' so a threshold of 1 gives \code{log(1) = 0} and keeps every feature carrying any signal
-#' at all. The default of zero gives \code{log(0) = -Inf} and disables the filter outright,
-#' which also keeps a feature whose samples sum to exactly zero.
+#' at all. The default of zero gives \code{log(0) = -Inf} and disables the filter outright.
 #'
 #' @param group_means Numeric matrix: groups by features, from Step 3.
 #' @param blank_row Integer or NA: row holding the pooled blanks, excluded from the sum.
@@ -115,11 +117,10 @@ filter_total_snr <- function(group_means, blank_row = NA_integer_, snr = 0) {
 #'
 #' Four operations contribute to one keep mask, and nothing is dropped until all of them
 #' have had their say. The background filter (\code{\link{filter_background}}) decides what
-#' clears the medium; the three collapses keep one feature per group.
+#' clears the medium. The three collapses keep one feature per group.
 #'
 #' Groups are found on the matrix as Step 3 left it, before the background filter, because
-#' filtering thins a series and a series needs every member to be found at all. On AED,
-#' searching the filtered matrix finds 21 polymer chains where the unfiltered one gives 183.
+#' filtering thins a series and a series needs every member to be found at all.
 #' The collapse then applies to whichever members survived.
 #'
 #' @param matrix_path Character: the Step 3 matrix.
@@ -191,8 +192,7 @@ filter_feature_matrix <- function(matrix_path,
 
   M <- as.matrix(readRDS(matrix_path))
   Kmat <- as.matrix(readRDS(ndetected_path_for(matrix_path)))
-  # Taken from the parameters, never rebuilt from the column names: those are character and
-  # the round trip back to double costs a unit in the last place.
+
   master_mz <- params$master_mz
   if (is.null(master_mz))
     stop("the background parameters carry no master_mz -- rebuild the Step 3 output, ",
@@ -208,9 +208,6 @@ filter_feature_matrix <- function(matrix_path,
   wells <- if (!is.null(replicate_matrix_path)) readRDS(replicate_matrix_path) else NULL
   keep_features <- rep(TRUE, n_features_pre)
 
-  # Reject a mistyped tuning argument. min_length is reserved: find_isotope_envelopes and
-  # find_polymer_chains each take one with a different meaning, so a value arriving through
-  # ... would reach both. Use min_envelope_length or min_polymer_length instead.
   dots <- list(...)
   check_dots(dots,
              targets = list(filter_background, filter_total_snr, find_isotope_envelopes,
@@ -246,8 +243,7 @@ filter_feature_matrix <- function(matrix_path,
     if (is.null(wells))
       stop("the background filter pools over wells, so it needs replicate_matrix_path")
     # The censored model is fitted on the log scale, so the matrix must hold a per-replicate
-    # mean in lnSNR. Step 3 records which it wrote; outputs predating that record carry no
-    # value_type and are let through, there being nothing to check them against.
+    # mean in lnSNR.
     if (!is.null(params$value_type) &&
         !params$value_type %in% c("mean_log_snr", "log_snr"))
       stop("the background filter needs a per-replicate mean on the log scale, but this ",
@@ -264,9 +260,6 @@ filter_feature_matrix <- function(matrix_path,
                        " features clear the blanks"), step = "step4")
   }
 
-  # after the background filter, which is the order the parameter sweep used to choose the
-  # operating point: the ladder was scored on the blank_conf variants, not on the deferred
-  # Step 3 matrix
   if (snr > 0) {
     before <- sum(keep_features)
     keep_features <- keep_features &

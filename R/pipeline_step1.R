@@ -18,7 +18,7 @@
 #'   model standard deviations for likelihood estimation during Gaussian clustering
 #' @param var_percentile Numeric: percentile of the per-window relative standard
 #'   deviation distribution, passed to
-#'   \code{\link{initialize_var_coefs_fast}}. Default 95.
+#'   \code{\link{initialize_var_coefs_fast}}. Default 75.
 #' @param metric Character information criterion metric for model likelihood evaluation
 #'   default BIC, but can also use AIC or AICc.
 #' @param min_fraction Numeric between 0 and 1: the scan occurrence filter. Ions that can
@@ -31,7 +31,7 @@
 #'   deviation values are unchanged by this threshold.
 #' @param collapse_ppm Numeric: mass tolerance in ppm for the final collapse, which merges
 #'   cluster centres still within it after clustering and ringing removal. This reconciles
-#'   features offset in lnSNR that correspond to the same m/z feature. Default 5; zero
+#'   features offset in lnSNR that correspond to the same m/z feature. Default 5; 0
 #'   bypasses the collapse. Collapsing applies only in Step 1, where clustering is in two
 #'   dimensions (m/z and lnSNR) rather than one.
 #' @param enable_ringing_filter Logical: if TRUE (default), run \code{detect_ringing}
@@ -51,6 +51,13 @@
 #'   the data fails, c(relative m/z SD, log SNR SD). Default c(1e-6, 0.35). These decide
 #'   the clustering width whenever estimation fails, so they are worth setting for a new
 #'   instrument rather than inheriting.
+#' @param plot_normality_qq Logical: write a Q-Q plot of within-bin m/z and log SNR
+#'   against the normal. Default FALSE. The variance model treats repeated measurements of
+#'   one ion as normal in m/z and log-normal in SNR; this reports whether the supplied data
+#'   does. Bins are selected as \code{\link{initialize_var_coefs_fast}} selects them, and
+#'   standardised by their own mean and standard deviation, so the plot describes the data
+#'   rather than the fitted model.
+#' @param qq_plot_file Character: where that plot is written. Default "qq_plot.png".
 #' @param clus_log_snr_base Numeric: base of the log SNR floor used for coefficient
 #'   estimation; the floor is \code{clus_log_snr_thresh_factor * log(clus_log_snr_base)}.
 #'   Default 3.
@@ -89,7 +96,7 @@ call_peaks <- function(input_path = NULL,
                        min_fraction = 0.15,
                        snr_threshold = 0,
                        collapse_ppm = 5,
-                       var_percentile = 95,
+                       var_percentile = 75,
                        enable_ringing_filter = TRUE,
                        coef_mode = "per_file",
                        model_coefs = NULL,
@@ -102,6 +109,8 @@ call_peaks <- function(input_path = NULL,
                        fallback_coefs = c(1e-6, 0.35),
                        clus_log_snr_base = 3,
                        clus_log_snr_thresh_factor = 1.1,
+                       plot_normality_qq = FALSE,
+                       qq_plot_file = "qq_plot.png",
                        mz_penalty = NULL,
                        # Ringing filter (see detect_ringing)
                        high_log_snr_quantile_thresh = 0.7,
@@ -129,9 +138,8 @@ call_peaks <- function(input_path = NULL,
     stop("mz_starts and scan_widths must be of the same length")
   }
   # Resolve the legacy spelling here, not only in cluster_scan_windows(): the branch below
-  # routes on this value, so "global" compared unequal to "per_file" and fell through to the
-  # per-window path, silently fitting coefficients per subset when one whole-file fit was
-  # asked for. "per_subset" was unaffected, its correct destination being that same branch.
+  # routes on this value, so an unresolved "global" takes the per-window path instead of the
+  # whole-file fit it asks for.
   coef_mode <- resolve_coef_mode(coef_mode)
   if (!is.numeric(snr_threshold) || snr_threshold < 0 || length(snr_threshold) != 1) stop("snr_threshold must be a non-negative number.")
   if (!is.numeric(collapse_ppm) || collapse_ppm < 0) stop("collapse_ppm must be a non-negative number (default: 5).")
@@ -152,11 +160,11 @@ call_peaks <- function(input_path = NULL,
   log_message("Step 1A: Reading and annotating spectrum windows", step = "Step 1")
   if (!is.null(input_path)) {
     if (!file.exists(input_path)) stop("Input file not found: ", input_path)
-    dat <- data.table::fread(input_path)
+    dat <- fread(input_path)
   } else {
-    dat <- data.table::copy(data.table::as.data.table(input_data))
+    dat <- copy(as.data.table(input_data))
   }
-  data.table::setnames(dat, tolower(names(dat)))
+  setnames(dat, tolower(names(dat)))
 
   # Check for mistyped parameter arguments
   dots <- list(...)
@@ -175,6 +183,21 @@ call_peaks <- function(input_path = NULL,
 
   n_peaks_raw <- nrow(dat)
   log_message(paste("  Raw peaks:", n_peaks_raw), step = "Step 1")
+
+  if (isTRUE(plot_normality_qq)) {
+    # the two the user can only reach through ... fall back to the selector's own defaults
+    n_qq <- qq_normality_plot(dat, file = qq_plot_file,
+                              interval_size = interval_size,
+                              min_uniq_points_thresh = min_uniq_points_thresh,
+                              max_uniq_points_thresh = max_uniq_points_thresh %||% 25,
+                              clus_ppm_thresh = dots$clus_ppm_thresh %||% 10,
+                              clus_log_snr_thresh = clus_log_snr_thresh_factor *
+                                log(clus_log_snr_base),
+                              edge_margin_divisor = dots$edge_margin_divisor %||% 10)
+    if (n_qq > 0)
+      log_message(paste0("  Normality Q-Q plot: ", n_qq, " points from repeatedly measured ",
+                         "ions -> ", qq_plot_file), step = "Step 1")
+  }
 
   # Annotate with full_scan and sim_window metadata
   dat <- spectrum_to_windows(dat,
@@ -285,7 +308,7 @@ call_peaks <- function(input_path = NULL,
       # cluster_scan_windows forwards through its own ...
       dots_for(dots, initialize_var_coefs_fast)))
     
-    log_message(paste("Clusters found:", length(unique(gmm_result$clusters))),
+    log_message(paste("Clusters found:", uniqueN(gmm_result$clusters)),
                 step = "Step 1")
 
     if (!is.null(checkpoint_path_b)) {
@@ -303,9 +326,13 @@ call_peaks <- function(input_path = NULL,
     ff <- filter_by_replicate_scan_fraction(dat, cluster_col = "cluster",
                                          min_fraction = min_fraction)
     keep <- gmm_result$clusters %in% ff$keep_clusters
-    gmm_result <- list(mz = gmm_result$mz[keep],
-                       log_snr = gmm_result$log_snr[keep],
-                       clusters = gmm_result$clusters[keep])
+    kept <- list(mz = gmm_result$mz[keep],
+                 log_snr = gmm_result$log_snr[keep],
+                 clusters = gmm_result$clusters[keep])
+    # the coefficient attributes describe the fit, not the rows, so they survive the subset
+    for (a in c("coef_mode", "global_coefs", "user_coefs"))
+      attr(kept, a) <- attr(gmm_result, a)
+    gmm_result <- kept
     n_fraction_filtered <- ff$n_removed
     log_message(paste("Removed", ff$n_removed, "of", ff$n_total,
                       "clusters (min_fraction =", min_fraction, ")"),
@@ -344,7 +371,7 @@ call_peaks <- function(input_path = NULL,
   } else {
     log_message("Step 1D: Ringing filter DISABLED -- proceeding to collapse step",
                 step = "Step 1", level = "INFO")
-    clean_dt <- data.table::data.table(mz = gmm_result$mz,
+    clean_dt <- data.table(mz = gmm_result$mz,
                                        log_snr = gmm_result$log_snr,
                                        clusters = gmm_result$clusters)
     clean_dt <- clean_dt[, .(mz = weighted.mean(mz, log_snr), log_snr = mean(log_snr)), by = clusters]
@@ -354,7 +381,7 @@ call_peaks <- function(input_path = NULL,
     ring_res <- NULL
     clean <- clean_dt[, .(mz, log_snr)]
   }
-  data.table::setorder(clean, mz)
+  setorder(clean, mz)
 
   ###############################################################################
   # Step E: Final collapse
@@ -412,4 +439,3 @@ call_peaks <- function(input_path = NULL,
 }
 
 # NULL-coalescing operator (not exported)
-`%||%` <- function(x, y) if (is.null(x)) y else x

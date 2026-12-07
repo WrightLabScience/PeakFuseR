@@ -1,8 +1,8 @@
 #' Run Step 2: Calibration and QC scoring
 #'
 #' Builds a global reference from processed spectra, calibrates each
-#' replicate individually, scores all same-strain replicate pairs, and
-#' produces a QC CSV identifying which replicates pass quality thresholds.
+#' replicate individually and produces a QC CSV identifying which replicates pass QC thresholds,
+#' as well as recording the per-file ppm mass offset.
 #'
 #' @param input_dir Character: directory containing processed RDS files.
 #' @param sample_ids_path Character: path to the sample IDs RDS file
@@ -16,15 +16,8 @@
 #'   \code{min_calibration_matches} of \code{top_calibration_peaks}, it carries at least
 #'   \code{min_peaks} peaks, and its estimated drift is within \code{ppm_shift_threshold}.
 #'
-#'   \code{min_calibration_matches} is a proportion in \[0, 1\], not a count: at the default
-#'   0.1 with \code{top_calibration_peaks = 1000}, a file needs 100 anchors. The anchor
-#'   count is what makes the drift gate meaningful, because \code{ppm_shift} is a weighted
-#'   mean over the matched peaks alone and is therefore pulled towards zero when few peaks
-#'   match. A file that anchors on 20 peaks reports a small shift no matter how far off it
-#'   is. Blanks are gated on the anchor count too: Step 3 moves them onto the sample m/z
-#'   axis using this shift, and a misaligned blank stops vetoing the features it should.
 #' @param file_suffix Character: suffix to strip when matching file stems
-#'   to sample IDs (default \code{"_pipelinev4_processed"}).
+#'   to sample IDs (default \code{"_step1"}).
 #' @param nCores Integer: cores for the parallel strain-pair scoring (default 1, sequential).
 #' @param min_freq_frac,cal_ppm,top_cal_peaks Short forms of
 #'   \code{min_frequency_fraction}, \code{calibration_ppm} and
@@ -39,7 +32,7 @@ calibrate_files <- function(input_dir,
                             sample_ids_path,
                             output_path,
                             blanks_dir = NULL,
-                            file_suffix = "_pipelinev4_processed",
+                            file_suffix = "_step1",
                             # calibration / global reference
                             top_n_peaks = 1000,
                             min_frequency_fraction = 0.1,
@@ -78,7 +71,7 @@ calibrate_files <- function(input_dir,
               step = "Step 2")
 
   min_frequency_fraction <- resolve_alias(min_frequency_fraction, min_freq_frac)
-  calibration_ppm       <- resolve_alias(calibration_ppm, cal_ppm)
+  calibration_ppm <- resolve_alias(calibration_ppm, cal_ppm)
   top_calibration_peaks <- resolve_alias(top_calibration_peaks, top_cal_peaks)
 
   ##############################
@@ -134,26 +127,26 @@ calibrate_files <- function(input_dir,
       cal <- do.call(calibrate_to_reference,
                      with_dots(list(mz = specs[[ri]]$mz, log_snr = specs[[ri]]$log_snr,
                                     ref_mz = ref$mz, ref_freq = ref$frequency,
-                                    ppm   = calibration_ppm,
+                                    ppm = calibration_ppm,
                                     top_n = top_calibration_peaks),
                                dots, calibrate_to_reference))
       n_peaks <- length(specs[[ri]]$mz)
       passes_peaks_anchors <- (n_peaks >= min_peaks && cal$n_matches >= min_anchors)
-      passes_qc_da  <- passes_peaks_anchors && abs(cal$mass_shift) <= mass_shift_threshold
+      passes_qc_da <- passes_peaks_anchors && abs(cal$mass_shift) <= mass_shift_threshold
       passes_qc_ppm <- passes_peaks_anchors && abs(cal$ppm_shift) <= ppm_shift_threshold
-      rep_rows[[ri]] <- data.table::data.table(
-        strain1                = pair$strain1,
-        strain2                = pair$strain2,
-        replicate_file         = reps[ri],
-        ppm_shift              = cal$ppm_shift,
-        mass_shift             = cal$mass_shift,
-        n_calibration_matches  = cal$n_matches,
-        n_peaks                = n_peaks,
-        passes_qc_da           = passes_qc_da,
-        passes_qc_ppm          = passes_qc_ppm,
-        passes_qc              = passes_qc_ppm)
+      rep_rows[[ri]] <- data.table(
+        strain1 = pair$strain1,
+        strain2 = pair$strain2,
+        replicate_file = reps[ri],
+        ppm_shift = cal$ppm_shift,
+        mass_shift = cal$mass_shift,
+        n_calibration_matches = cal$n_matches,
+        n_peaks = n_peaks,
+        passes_qc_da = passes_qc_da,
+        passes_qc_ppm = passes_qc_ppm,
+        passes_qc = passes_qc_ppm)
     }
-    data.table::rbindlist(rep_rows)
+    rbindlist(rep_rows)
   }
 
   if (nCores > 1L) {
@@ -168,7 +161,7 @@ calibrate_files <- function(input_dir,
       results[[pi]] <- process_one_pair(pi)
     }
   }
-  results <- results[vapply(results, data.table::is.data.table, logical(1))]  # drop any failed pairs
+  results <- results[vapply(results, is.data.table, logical(1))]  # drop any failed pairs
 
   ##############################
   # Handle blanks
@@ -185,19 +178,19 @@ calibrate_files <- function(input_dir,
                                       ppm = calibration_ppm,
                                       top_n = top_calibration_peaks),
                                  dots, calibrate_to_reference))
-        results[[length(results) + 1L]] <- data.table::data.table(
-          strain1                = -1L,
-          strain2                = -1L,
-          replicate_file         = bf,
-          ppm_shift              = cal$ppm_shift,
-          mass_shift             = cal$mass_shift,
-          n_calibration_matches  = cal$n_matches,
-          n_peaks                = length(spec$mz),
+        results[[length(results) + 1L]] <- data.table(
+          strain1 = -1L,
+          strain2 = -1L,
+          replicate_file = bf,
+          ppm_shift = cal$ppm_shift,
+          mass_shift = cal$mass_shift,
+          n_calibration_matches = cal$n_matches,
+          n_peaks = length(spec$mz),
           # A blank has no replicate group, but it does have to be calibratable: Step 3
           # moves blanks onto the sample m/z axis with this shift before subtracting.
-          passes_qc_da           = cal$n_matches >= min_anchors,
-          passes_qc_ppm          = cal$n_matches >= min_anchors,
-          passes_qc              = cal$n_matches >= min_anchors)
+          passes_qc_da = cal$n_matches >= min_anchors,
+          passes_qc_ppm = cal$n_matches >= min_anchors,
+          passes_qc = cal$n_matches >= min_anchors)
       }
     }
   }
@@ -205,8 +198,8 @@ calibrate_files <- function(input_dir,
   ##############################
   # Write QC CSV
   ##############################
-  qc_dt <- data.table::rbindlist(results)
-  data.table::fwrite(qc_dt, output_path)
+  qc_dt <- rbindlist(results)
+  fwrite(qc_dt, output_path)
   log_message(paste("QC CSV written:", output_path), step = "Step 2")
   log_message(paste("  Total replicates:", nrow(qc_dt),
                     "| Passing:", sum(qc_dt$passes_qc)), step = "Step 2")
@@ -221,7 +214,7 @@ build_strain_pairs <- function(sample_ids, file_stems, sample_names,
   matches <- match(file_stems, sample_names)
   valid <- !is.na(matches)
 
-  dt <- data.table::data.table(
+  dt <- data.table(
     strain1 = sample_ids[matches[valid], 1L],
     strain2 = sample_ids[matches[valid], 2L],
     file_path = file_paths[valid]

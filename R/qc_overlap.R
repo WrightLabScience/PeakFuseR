@@ -1,9 +1,8 @@
 #' Score the overlap between two replicate spectra
 #'
-#' Pre-collapses each spectrum at 1 ppm, calibrates both to a global
-#' reference using a multiplicative ppm correction, performs 1:1
+#' Calibrates to a global reference using a multiplicative ppm correction, performs 1:1
 #' nearest neighbor matching within ppm tolerance, and computes
-#' an entropy (similarity) score, higher entropy means increased similarity.
+#' a similarity score using a variety of different measures.
 #'
 #' @param mz1 Numeric: m/z values from replicate 1.
 #' @param log_snr1 Numeric: log SNR values from replicate 1.
@@ -74,11 +73,11 @@ score_replicate_overlap <- function(mz1, log_snr1, mz2, log_snr2,
     cal2 <- list(ppm_shift = 0, mass_shift = 0, n_matches = 0L)
   } else {
     cal1 <- calibrate_to_reference(mz1, log_snr1, ref_mz, ref_freq,
-                                   ppm   = calibration_ppm,
+                                   ppm = calibration_ppm,
                                    top_n = top_calibration_peaks)
     mz1 <- mz1 * (1 + cal1$ppm_shift * 1e-6)
     cal2 <- calibrate_to_reference(mz2, log_snr2, ref_mz, ref_freq,
-                                   ppm   = calibration_ppm,
+                                   ppm = calibration_ppm,
                                    top_n = top_calibration_peaks)
     mz2 <- mz2 * (1 + cal2$ppm_shift * 1e-6)
   }
@@ -135,7 +134,7 @@ score_replicate_overlap <- function(mz1, log_snr1, mz2, log_snr2,
            "mae_ppm_mz" = if (n_matches < 1) NA_real_ else mean(abs(mz1[matched] - mz2[m[matched]])/pmin(mz1[matched],mz2[m[matched]])*1e6))
   }
   
-  scores <- stats::setNames(lapply(metrics, compute_metric), metrics)
+  scores <- setNames(lapply(metrics, compute_metric), metrics)
 
   out <- list(matches = n_matches,
        min_peaks = min(length(mz1), length(mz2)),

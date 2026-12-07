@@ -45,7 +45,7 @@ spectrum_to_windows <- function(dat, mz_starts, scan_widths,
                                 gap_divisor = 8,
                                 gap_floor = 10,
                                 survey_width_factor = 1.5) {
-  dat <- data.table::as.data.table(dat)
+  dat <- as.data.table(dat)
   if (!"mz" %in% names(dat)) 
     stop("dat must contain an 'mz' column")
   
@@ -133,7 +133,7 @@ spectrum_to_windows <- function(dat, mz_starts, scan_widths,
     ###### chunk's endpoint (instrument hops back to start of window list).
     sim_mz_steps <- numeric(length(sim_idx) - 1L)
     for (g in seq_along(sim_mz_steps)) {
-      end_mz_g     <- mz_vals[chunk_ends[sim_idx[g]]]
+      end_mz_g <- mz_vals[chunk_ends[sim_idx[g]]]
       start_mz_nxt <- mz_vals[chunk_starts[sim_idx[g + 1L]]]
       sim_mz_steps[g] <- start_mz_nxt - end_mz_g
     }
@@ -173,7 +173,7 @@ spectrum_to_windows <- function(dat, mz_starts, scan_widths,
     
     dat_by_windows[[i]] <- chunk
   }
-  data.table::rbindlist(dat_by_windows, fill = TRUE)
+  rbindlist(dat_by_windows, fill = TRUE)
 }
 
 #' Compute overlap region boundaries
@@ -192,7 +192,7 @@ compute_overlap_boundaries <- function(mz_starts, scan_widths) {
     stop("mz_starts and scan_widths must have the same length")
   }
   if (length(mz_starts) == 0L) {
-    return(data.table::data.table(start = numeric(0), end = numeric(0)))
+    return(data.table(start = numeric(0), end = numeric(0)))
   }
 
   mz_ends <- mz_starts + scan_widths
@@ -207,7 +207,7 @@ compute_overlap_boundaries <- function(mz_starts, scan_widths) {
   we_one <- mz_ends[seq_len(n_windows)]
 
   if (n_windows < 2L) {
-    return(data.table::data.table(start = numeric(0), end = numeric(0)))
+    return(data.table(start = numeric(0), end = numeric(0)))
   }
 
   # Sort by start m/z to handle any ordering
@@ -223,7 +223,7 @@ compute_overlap_boundaries <- function(mz_starts, scan_widths) {
 
   # Only valid if start < end (i.e., there IS an overlap)
   valid <- overlap_starts < overlap_ends
-  data.table::data.table(
+  data.table(
     start = overlap_starts[valid],
     end = overlap_ends[valid]
   )

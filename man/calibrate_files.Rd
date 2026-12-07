@@ -9,7 +9,7 @@ calibrate_files(
   sample_ids_path,
   output_path,
   blanks_dir = NULL,
-  file_suffix = "_pipelinev4_processed",
+  file_suffix = "_step1",
   top_n_peaks = 1000,
   min_frequency_fraction = 0.1,
   reference_window_size = 0.2,
@@ -38,21 +38,13 @@ calibrate_files(
 \item{blanks_dir}{Character or NULL: directory with blank RDS files.}
 
 \item{file_suffix}{Character: suffix to strip when matching file stems
-to sample IDs (default \code{"_pipelinev4_processed"}).}
+to sample IDs (default \code{"_step1"}).}
 
 \item{top_n_peaks, min_frequency_fraction, reference_window_size, calibration_ppm, top_calibration_peaks}{Global-reference and calibration parameters (see \code{build_global_reference}, \code{calibrate_to_reference}).}
 
 \item{min_replicates, min_calibration_matches, min_peaks, mass_shift_threshold, ppm_shift_threshold}{QC-gate parameters. A file passes if it anchors to the global reference on at least
 \code{min_calibration_matches} of \code{top_calibration_peaks}, it carries at least
-\code{min_peaks} peaks, and its estimated drift is within \code{ppm_shift_threshold}.
-
-\code{min_calibration_matches} is a proportion in [0, 1], not a count: at the default
-0.1 with \code{top_calibration_peaks = 1000}, a file needs 100 anchors. The anchor
-count is what makes the drift gate meaningful, because \code{ppm_shift} is a weighted
-mean over the matched peaks alone and is therefore pulled towards zero when few peaks
-match. A file that anchors on 20 peaks reports a small shift no matter how far off it
-is. Blanks are gated on the anchor count too: Step 3 moves them onto the sample m/z
-axis using this shift, and a misaligned blank stops vetoing the features it should.}
+\code{min_peaks} peaks, and its estimated drift is within \code{ppm_shift_threshold}.}
 
 \item{nCores}{Integer: cores for the parallel strain-pair scoring (default 1, sequential).}
 
@@ -70,6 +62,6 @@ Invisible \code{data.table} of the QC results.
 }
 \description{
 Builds a global reference from processed spectra, calibrates each
-replicate individually, scores all same-strain replicate pairs, and
-produces a QC CSV identifying which replicates pass quality thresholds.
+replicate individually and produces a QC CSV identifying which replicates pass QC thresholds,
+as well as recording the per-file ppm mass offset.
 }

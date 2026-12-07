@@ -90,7 +90,7 @@ cluster_scan_windows <- function(dat,
                                   var_percentile = 95,
                                   ...) {
 
-  dat <- data.table::as.data.table(dat)
+  dat <- as.data.table(dat)
 
   # Ensure log_snr column exists
   if (!"log_snr" %in% names(dat) && "snr" %in% names(dat)) {
@@ -106,7 +106,7 @@ cluster_scan_windows <- function(dat,
 
   n <- nrow(dat)
   if (n == 0L) {
-    return(data.table::data.table(mz = numeric(0), log_snr = numeric(0),
+    return(data.table(mz = numeric(0), log_snr = numeric(0),
                                    clusters = integer(0)))
   }
 
@@ -150,7 +150,7 @@ cluster_scan_windows <- function(dat,
                        paste0(" -- global estimate: c(",
                               paste(round(global_coefs, 8), collapse = ", "), ")")
                      else {
-                       actual_fallback <- if (!is.null(model_coefs)) model_coefs else global_coefs
+                       actual_fallback <- model_coefs %||% global_coefs
                        paste0(" -- per-subset (fallback: c(",
                               paste(round(actual_fallback, 8), collapse = ", "), ")",
                        if (!is.null(model_coefs)) " [caller-supplied]" else " [global estimate])")
@@ -176,7 +176,7 @@ cluster_scan_windows <- function(dat,
                   step = "Step 1", level = "INFO")
       return(mc)
     }
-    fallback <- if (!is.null(model_coefs)) model_coefs else global_coefs
+    fallback <- model_coefs %||% global_coefs
     log_message(paste0("Per-subset (full_scan, sim_window) coefficient estimation failed; using global fallback (",
                        paste(round(fallback, 8), collapse = ", "), ")"),
                 step = "Step 1", level = "WARN")
@@ -223,7 +223,7 @@ cluster_scan_windows <- function(dat,
                              metric = metric)
 
     # Offset cluster IDs to be globally unique
-    sub_result <- data.table::data.table(
+    sub_result <- data.table(
       .row_idx = sub$.row_idx,
       mz = res$mz,
       log_snr = res$log_snr,
@@ -232,8 +232,8 @@ cluster_scan_windows <- function(dat,
     all_results[[k]] <- sub_result
   }
 
-  result <- data.table::rbindlist(all_results)
-  data.table::setorder(result, .row_idx)
+  result <- rbindlist(all_results)
+  setorder(result, .row_idx)
   
   ################################################################
   # Phase 2: Re-cluster overlap regions 
@@ -286,7 +286,7 @@ cluster_scan_windows <- function(dat,
   # Phase 3: Re-number clusters consecutively from 1
   ################################################################
   old_ids <- sort(unique(result$clusters))
-  new_map <- data.table::data.table(clusters = old_ids,
+  new_map <- data.table(clusters = old_ids,
                                      new_cluster = seq_along(old_ids))
   result[new_map, clusters := i.new_cluster, on = "clusters"]
 

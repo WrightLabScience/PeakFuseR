@@ -31,18 +31,18 @@ find_true_centroids <- function(mz_vec, prob_vec,
                                     model_coef_mz = model_coef_mz,
                                     window_size = window_size,
                                     metric = metric)
-  dt <- data.table::data.table(orig_index = seq_along(mz_vec),
+  dt <- data.table(orig_index = seq_along(mz_vec),
                                mz = mz_vec, value = prob_vec,
                                cluster = gmm_result$clusters)
   centroids <- dt[, .(mz = mean(mz), score = sum(value)), by = cluster]
-  data.table::setorder(centroids, mz)
+  setorder(centroids, mz)
   centroids[, feature := .I]
   if (!return_assignments) {
     return(centroids[, .(mz, score)])
   }
   dt[centroids, feature := i.feature, on = "cluster"]
   list(centroids = centroids[, .(feature, mz, score)],
-       assigned  = dt[, .(orig_index, feature, value)])
+       assigned = dt[, .(orig_index, feature, value)])
 }
 
 #' Parallelized m/z based centroid discovery across samples
@@ -115,41 +115,41 @@ find_true_centroids_parallel <- function(mz_vec, prob_vec,
   if (nCores <= 1L || n_bands <= 1L) {
     return(find_true_centroids(mz_vec, prob_vec,
                                model_coef_mz = model_coef_mz,
-                               window_size   = window_size,
-                               metric        = metric,
+                               window_size = window_size,
+                               metric = metric,
                                return_assignments = return_assignments))
   }
 
   ###### band table: middle [mid_start, mid_end), processing [proc_start, proc_end)
   bands <- data.frame(
-    band_id      = seq_len(n_bands),
-    mid_start    = starts,
-    mid_end      = c(starts[-1], mz_max + 1e-9),
-    proc_start   = pmax(starts - band_buffer, mz_min),
-    proc_end     = pmin(c(starts[-1], mz_max + 1e-9) + band_buffer,
+    band_id = seq_len(n_bands),
+    mid_start = starts,
+    mid_end = c(starts[-1], mz_max + 1e-9),
+    proc_start = pmax(starts - band_buffer, mz_min),
+    proc_end = pmin(c(starts[-1], mz_max + 1e-9) + band_buffer,
                         mz_max + band_buffer + 1e-9)
   )
 
   ###### sort once for efficient subsetting
   ord <- order(mz_vec)
-  mz_sorted   <- mz_vec[ord]
+  mz_sorted <- mz_vec[ord]
   prob_sorted <- prob_vec[ord]
 
   process_band <- function(b) {
     if (progress) cat(sprintf("  [centroid band %d/%d]\n", b, n_bands), file = stderr())
     lo <- findInterval(bands$proc_start[b], mz_sorted, all.inside = FALSE)
-    hi <- findInterval(bands$proc_end[b],   mz_sorted, all.inside = FALSE)
+    hi <- findInterval(bands$proc_end[b], mz_sorted, all.inside = FALSE)
     lo <- max(lo, 1L)
     if (hi < lo) return(NULL)
-    band_idx  <- lo:hi
-    band_mz   <- mz_sorted[band_idx]
+    band_idx <- lo:hi
+    band_mz <- mz_sorted[band_idx]
     band_prob <- prob_sorted[band_idx]
     if (length(band_mz) < 2L) return(NULL)
 
     fc <- find_true_centroids(band_mz, band_prob,
                               model_coef_mz = model_coef_mz,
-                              window_size   = window_size,
-                              metric        = metric,
+                              window_size = window_size,
+                              metric = metric,
                               return_assignments = TRUE)
 
     ###### keep points whose cluster centroid falls in this band's middle zone
@@ -158,44 +158,44 @@ find_true_centroids_parallel <- function(mz_vec, prob_vec,
     if (!any(own)) return(NULL)
 
     orig_flat <- ord[band_idx]
-    data.table::data.table(
-      orig_index    = orig_flat[fc$assigned$orig_index][own],
-      band_id       = b,
+    data.table(
+      orig_index = orig_flat[fc$assigned$orig_index][own],
+      band_id = b,
       local_feature = fc$assigned$feature[own],
-      centroid_mz   = cent_mz[own],
-      value         = fc$assigned$value[own])
+      centroid_mz = cent_mz[own],
+      value = fc$assigned$value[own])
   }
 
   results <- parallel::mclapply(seq_len(n_bands), process_band,
                                 mc.cores = nCores,
                                 mc.preschedule = FALSE)
-  pts <- data.table::rbindlist(results[!sapply(results, is.null)])
+  pts <- rbindlist(results[!sapply(results, is.null)])
 
   if (nrow(pts) == 0L) {
     if (!return_assignments)
-      return(data.table::data.table(mz = numeric(0), score = numeric(0)))
+      return(data.table(mz = numeric(0), score = numeric(0)))
     return(list(
-      centroids = data.table::data.table(feature = integer(0),
+      centroids = data.table(feature = integer(0),
                                          mz = numeric(0), score = numeric(0)),
-      assigned  = data.table::data.table(orig_index = integer(0),
+      assigned = data.table(orig_index = integer(0),
                                          feature = integer(0),
                                          value = numeric(0))))
   }
 
   ###### globally-unique feature IDs: (band_id, local_feature) ordered by m/z
   feat <- pts[, .(mz = centroid_mz[1L]), by = .(band_id, local_feature)]
-  data.table::setorder(feat, mz)
+  setorder(feat, mz)
   feat[, feature := .I]
   pts[feat, feature := i.feature, on = .(band_id, local_feature)]
 
   centroids <- pts[, .(mz = centroid_mz[1L], score = sum(value)), by = feature]
-  data.table::setorder(centroids, feature)
+  setorder(centroids, feature)
 
   if (!return_assignments)
     return(centroids[, .(mz, score)])
 
   list(centroids = centroids[, .(feature, mz, score)],
-       assigned  = pts[, .(orig_index, feature, value)])
+       assigned = pts[, .(orig_index, feature, value)])
 }
 
 #' Map an arbitrary peaklist onto a master feature list

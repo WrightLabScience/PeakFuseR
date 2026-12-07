@@ -13,10 +13,9 @@
 C13_STEP <- 1.0033548           # 13C minus 12C
 PROTON <- 1.00727646
 
-`%||%` <- function(x, y) if (is.null(x)) y else x
 
 ##############################
-# The search every group kind is built on
+# The search for every group
 ##############################
 # the feature sitting one step higher in mass, or NA where nothing is close enough.
 # weaker_only enforces the intensity drop an isotope must show.
@@ -48,7 +47,7 @@ chain_groups <- function(link, min_length) {
 }
 
 ##############################
-# The three group kinds
+# The three group types
 ##############################
 
 #' Isotope envelopes, with the charge each implies
@@ -57,27 +56,15 @@ chain_groups <- function(link, min_length) {
 #' the last. In m/z the step is \code{1.0033548 / z}, so searching one charge at a time and
 #' keeping whichever gives the longer envelope is also what assigns the charge.
 #'
-#' \code{min_abundance_rank} caps how far down the intensity list a parent may sit, and
-#' defaults to no cap. A chance model makes shallow parents look far safer than deep ones,
-#' but it assumes the two links in a run are independent and they are not, so it overstates
-#' the case. The model-free check disagrees with it: mass errors inside accepted envelopes
-#' are flat across the window at every depth, which is what coincidence looks like, whereas
-#' the polymer chains under the same test are clearly peaked. Neither result is trustworthy
-#' here, because master m/z is a centroid over every well and the difference between two
-#' centroids is nearly as wide as the tolerance itself. Until that is settled by a tighter
-#' tolerance or by searching single spectra, no depth is demonstrably better than another.
+#' \code{min_abundance_rank} caps how far down in intensity a parent may be, and
+#' defaults to no cap.
 #'
 #' @param mz Numeric vector: feature m/z, ascending.
 #' @param lnsnr Numeric vector: a per-feature intensity, used for the weaker-than-parent
 #'   rule and for ranking parents.
-#' @param ppm Numeric: matching tolerance. Default 1; at 3 the errors inside long runs are
-#'   flat across the window, which is what coincidence looks like.
+#' @param ppm Numeric: matching tolerance. Default 1.
 #' @param min_length Integer: shortest envelope kept. Default 3.
-#' @param max_charge Integer: highest charge searched. Default 1. Direct infusion of small
-#'   molecules gives singly charged ions almost exclusively, and the charge mix is a useful
-#'   check on whether the search is working: on AED at 1 ppm, searching to z = 3 returns
-#'   4,675, 3,682 and 3,361 envelopes at z = 1, 2 and 3, which is not what real ionisation
-#'   looks like and says the extra charges are mostly finding coincidences.
+#' @param max_charge Integer: highest charge searched. Default 1.
 #' @param min_abundance_rank Numeric: a parent must rank this high by \code{lnsnr}.
 #'   Default \code{Inf}, letting any feature start an envelope.
 #' @return List of integer vectors, monoisotopic peak first, each carrying a
@@ -108,11 +95,8 @@ find_isotope_envelopes <- function(mz, lnsnr, ppm = 1, min_length = 3, max_charg
 #' Polymer series
 #'
 #' A polymer differs from its neighbour by one repeat unit, so it forms a long run at a
-#' fixed step. Length is the proof: with a per-step match rate of 0.2 at 1 ppm, a run of
-#' eight arises by chance about three times in this matrix against the 56 observed.
-#'
-#' A series is found twice, once for the monoisotopic peaks and again for their 13C copies,
-#' so a chain starting one 13C step above another is dropped as the duplicate it is.
+#' fixed step. A series is found twice, once for the monoisotopic peaks and again for their 13C copies,
+#' so a chain starting one 13C step above another is dropped as a duplicate.
 #'
 #' @param mz Numeric vector: feature m/z, ascending.
 #' @param repeat_mass Numeric: the repeating unit, e.g. 44.026215 for C2H4O.
@@ -138,10 +122,6 @@ find_polymer_chains <- function(mz, repeat_mass, ppm = 1, min_length = 8) {
 #' 21.98194 but a doubly charged one by half that. The charge comes from the isotope
 #' envelope, whose spacing is \code{1.0033548 / z}, which is why this must run after
 #' \code{\link{find_isotope_envelopes}} rather than beside it.
-#'
-#' Requiring each form to carry its own envelope is what separates a group from a bare mass
-#' coincidence, which on this matrix runs at 1.9x against 7.7x with the envelope demanded.
-#' Both forms must share a charge, since they are the same molecule read at the same z.
 #'
 #' @param mz Numeric vector: feature m/z, ascending.
 #' @param envelopes List: output of \code{\link{find_isotope_envelopes}}, carrying the
@@ -204,13 +184,7 @@ collapse_groups <- function(groups, keep) {
 #' A group is one compound read several times over, so if the background filter finds any
 #' member indistinguishable from the medium, the argument is that every member is medium
 #' too and the whole group should go. This pools the blank evidence across the group rather
-#' than judging each feature alone, which is the point: a weak member on its own may clear
-#' the bar that its stronger sibling failed.
-#'
-#' It is deliberately aggressive. A group only has to lose one member to be removed
-#' entirely, so the chance of removal climbs with group size: on AED, 42.8 percent of
-#' envelope members fail the filter, and only 2,485 of 11,718 envelopes come through
-#' untouched. Use it where a group is more trustworthy than a feature.
+#' than judging each feature alone.
 #'
 #' @param groups List of integer vectors.
 #' @param keep Logical vector: which features the background filter kept.

@@ -35,7 +35,7 @@ calculate_likelihood_fast <- function(input, multiplier) {
   list(
     total_LL = sum(LL),
     LL = LL,
-    distinct_clusters = length(unique(input$clusters)),
+    distinct_clusters = uniqueN(input$clusters),
     clusters = input$clusters
   )
 }

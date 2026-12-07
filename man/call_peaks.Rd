@@ -14,7 +14,7 @@ call_peaks(
   min_fraction = 0.15,
   snr_threshold = 0,
   collapse_ppm = 5,
-  var_percentile = 95,
+  var_percentile = 75,
   enable_ringing_filter = TRUE,
   coef_mode = "per_file",
   model_coefs = NULL,
@@ -26,6 +26,8 @@ call_peaks(
   fallback_coefs = c(1e-06, 0.35),
   clus_log_snr_base = 3,
   clus_log_snr_thresh_factor = 1.1,
+  plot_normality_qq = FALSE,
+  qq_plot_file = "qq_plot.png",
   mz_penalty = NULL,
   high_log_snr_quantile_thresh = 0.7,
   min_abs_log_snr = 5,
@@ -70,13 +72,13 @@ deviation values are unchanged by this threshold.}
 
 \item{collapse_ppm}{Numeric: mass tolerance in ppm for the final collapse, which merges
 cluster centres still within it after clustering and ringing removal. This reconciles
-features offset in lnSNR that correspond to the same m/z feature. Default 5; zero
+features offset in lnSNR that correspond to the same m/z feature. Default 5; 0
 bypasses the collapse. Collapsing applies only in Step 1, where clustering is in two
 dimensions (m/z and lnSNR) rather than one.}
 
 \item{var_percentile}{Numeric: percentile of the per-window relative standard
 deviation distribution, passed to
-\code{\link{initialize_var_coefs_fast}}. Default 95.}
+\code{\link{initialize_var_coefs_fast}}. Default 75.}
 
 \item{enable_ringing_filter}{Logical: if TRUE (default), run \code{detect_ringing}
 before the final collapse and discard the flagged satellite peaks, retaining their
@@ -106,6 +108,15 @@ instrument rather than inheriting.}
 \item{clus_log_snr_base}{Numeric: base of the log SNR floor used for coefficient
 estimation; the floor is \code{clus_log_snr_thresh_factor * log(clus_log_snr_base)}.
 Default 3.}
+
+\item{plot_normality_qq}{Logical: write a Q-Q plot of within-bin m/z and log SNR
+against the normal. Default FALSE. The variance model treats repeated measurements of
+one ion as normal in m/z and log-normal in SNR; this reports whether the supplied data
+does. Bins are selected as \code{\link{initialize_var_coefs_fast}} selects them, and
+standardised by their own mean and standard deviation, so the plot describes the data
+rather than the fitted model.}
+
+\item{qq_plot_file}{Character: where that plot is written. Default "qq_plot.png".}
 
 \item{high_log_snr_quantile_thresh, min_abs_log_snr, neighborhood_ppm, min_neighbors, log_snr_diff_threshold, neighbor_log_snr_proportion, relative_mz_sd_factor}{Ringing-filter parameters (see \code{detect_ringing}).}
 

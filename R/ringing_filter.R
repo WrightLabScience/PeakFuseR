@@ -68,7 +68,7 @@ detect_ringing <- function(clustered_features,
                                           var_percentile = 95,
                                           ...) {
 
-  cf <- data.table::as.data.table(clustered_features)
+  cf <- as.data.table(clustered_features)
   if (!all(c("mz", "log_snr", "clusters") %in% names(cf))) {
     stop("clustered_features must have columns: mz, log_snr, clusters")
   }
@@ -87,7 +87,7 @@ detect_ringing <- function(clustered_features,
   if (collapse_clusters) {
     # Summarise per-cluster
     summarized <- cf[, .(mz = weighted.mean(mz, log_snr), log_snr = mean(log_snr)), by = clusters]
-    data.table::setorder(summarized, -log_snr)
+    setorder(summarized, -log_snr)
     summarized[, is_ringing := 0L]
   
     log_snr_limit <- quantile(summarized$log_snr, high_log_snr_quantile_thresh, na.rm = TRUE)
@@ -143,8 +143,8 @@ detect_ringing <- function(clustered_features,
     summarized[clusters %in% unique(ringing_cores), is_ringing := 2L]
     summarized[]
   } else if (!(collapse_clusters)) {
-    summarized <- data.table::copy(cf)
-    data.table::setorder(summarized, -log_snr)
+    summarized <- copy(cf)
+    setorder(summarized, -log_snr)
     summarized[, is_ringing := 0L]
     log_snr_limit <- quantile(summarized$log_snr, high_log_snr_quantile_thresh, na.rm = TRUE)
     candidate_indices <- which(summarized$log_snr >= log_snr_limit &

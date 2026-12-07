@@ -34,10 +34,9 @@ run_windowed_gmm <- function(data_matrix,
   if (!is.matrix(data_matrix)) data_matrix <- as.matrix(data_matrix)
   ndim <- ncol(data_matrix)
   n <- nrow(data_matrix)
-  # Resolve the m/z penalty if not supplied. cluster_scan_windows always
-  # passes an explicit value, so this only affects direct callers; a NULL
-  # penalty previously propagated into find_cluster_indices_windowed as
-  # `mz * NULL` (length 0) and crashed the merge loop.
+  # Resolve the m/z penalty if not supplied. cluster_scan_windows always passes an explicit
+  # value, so this only affects direct callers; an unresolved NULL reaches
+  # find_cluster_indices_windowed as `mz * NULL`, which is length 0 and crashes the merge.
   if (is.null(mz_penalty)) {
     mz_penalty <- if (ndim == 2L) model_coefs[2] / model_coefs[1] else 1
   }
@@ -135,7 +134,7 @@ run_windowed_gmm <- function(data_matrix,
     clus <- fit$store_cluster_assignments[[ind]]
     target_clusters <- unique(clus[middle_w])
     if (length(target_clusters) > 0L) {
-      new_clusters <- stats::setNames(seq_along(target_clusters) + cluster_number,
+      new_clusters <- setNames(seq_along(target_clusters) + cluster_number,
                                target_clusters)
       assign_indices <- which(clus %in% target_clusters)
       clusters[start:(end - 1L)][assign_indices] <- new_clusters[as.character(clus[assign_indices])]

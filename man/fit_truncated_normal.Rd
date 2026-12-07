@@ -21,7 +21,7 @@ Named numeric vector \code{c(mu = ..., sigma = ...)}.
 \description{
 Given data observed only within bounds \code{[a, b]} of a normal
 distribution, returns the mean and SD that maximize the truncated normal
-log-likelihood. Uses \code{stats::optim} with Nelder-Mead on the
+log-likelihood. Uses \code{optim} with Nelder-Mead on the
 \code{log(sigma)} parameterization, which is robust across a wide range
 of bound widths relative to the data spread (an EM-style implementation
 was numerically unstable when bounds were wide vs. sigma).

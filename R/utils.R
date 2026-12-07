@@ -3,9 +3,25 @@
 .datatable.aware <- TRUE
 
 #' @import data.table
-#' @importFrom stats optim quantile var weighted.mean setNames sd
-#' @importFrom utils head tail
+#' @importFrom stats dnorm median optim optimize pnorm qnorm qqnorm quantile sd
+#' @importFrom stats setNames uniroot var weighted.mean
+#' @importFrom grDevices dev.off png
+#' @importFrom graphics abline mtext par
+#' @importFrom utils globalVariables head modifyList tail
 NULL
+
+# the right-hand side is a promise, so it is evaluated only when x is NULL
+`%||%` <- function(x, y) if (is.null(x)) y else x
+
+# log(sum(exp(x))) with the largest term factored out, so exp() cannot overflow on a large
+# log SNR. Used wherever lnSNR values have to be added: their SNRs add, their logs do not,
+# since log(a) + log(b) = log(a * b).
+log_sum_exp <- function(x) {
+  if (!length(x)) return(-Inf)
+  m <- max(x)
+  if (!is.finite(m)) return(m)
+  m + log(sum(exp(x - m)))
+}
 
 #' Compute ppm distance between two m/z values
 #'
@@ -61,12 +77,12 @@ resolve_alias <- function(long, short) if (is.null(short)) long else short
 #' @return Integer ceiling for \code{max_uniq_points_thresh}.
 #' @export
 auto_max_uniq_points <- function(dat, slack = 1.3) {
-  dat <- data.table::as.data.table(dat)
+  dat <- as.data.table(dat)
   if (!all(c("full_scan", "sim_window", "replicate_scan") %in% names(dat)))
     stop("dat must come from spectrum_to_windows(): needs full_scan, sim_window, replicate_scan")
-  per_unit <- dat[, .(n = data.table::uniqueN(replicate_scan)),
+  per_unit <- dat[, .(n = uniqueN(replicate_scan)),
                   by = c("full_scan", "sim_window")]
-  n_rep <- stats::median(per_unit$n, na.rm = TRUE)
+  n_rep <- median(per_unit$n, na.rm = TRUE)
   if (!is.finite(n_rep) || n_rep < 1) return(NA_integer_)
   # The coefficient estimator bins the whole file at once, so a 0.05 Da interval holds the
   # replicate scans of every full scan covering that m/z, not just one. A geometry that
@@ -74,7 +90,7 @@ auto_max_uniq_points <- function(dat, slack = 1.3) {
   # multiplied through; otherwise the cap sits below the natural point density and most
   # intervals are discarded, leaving a biased low-density subset. Single-sweep geometries
   # are unaffected, since n_scans is 1.
-  n_scans <- data.table::uniqueN(dat$full_scan)
+  n_scans <- uniqueN(dat$full_scan)
   as.integer(ceiling(slack * n_rep * n_scans))
 }
 
@@ -83,7 +99,7 @@ auto_max_uniq_points <- function(dat, slack = 1.3) {
 # so both names are accepted permanently and mapped onto the current ones.
 resolve_coef_mode <- function(coef_mode) {
   coef_mode <- switch(coef_mode,
-                      "global"     = "per_file",
+                      "global" = "per_file",
                       "per_subset" = "per_window",
                       coef_mode)
   match.arg(coef_mode, choices = c("per_file", "per_window", "user"))

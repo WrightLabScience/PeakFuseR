@@ -35,29 +35,7 @@ above it, since the estimate stabilizes long before the full set.}
 Numeric scalar, or \code{NA_real_} if fewer than 20 usable features.
 }
 \description{
-Fits one \code{sigma} across many features by maximum likelihood, with each feature's
-own mean profiled out as a nuisance parameter. Unlike the SD of features detected in
-every replicate, this uses the partially detected features as well, so the estimate is
-not conditioned on the absence of the censoring it describes.
-}
-\details{
-For a candidate \code{sigma}, each feature's mean is set to its censored MLE
-(\code{\link{fit_censored_normal}}) and the log-likelihoods are summed. The
-\code{sigma} maximising that total is returned. Three numbers per feature are enough,
-since \code{sum((x_i - mu)^2) = ss + k * (xbar - mu)^2} separates the within-feature
-spread from the part that moves with the mean. Features detected in no replicate are
-dropped, their mean being unbounded below.
-
-Fitting a mean per feature alongside one shared \code{sigma} biases the estimate
-downward, for the same reason the sample variance divides by \code{n - 1}. Without
-censoring the shortfall is exactly \code{sqrt(sum(k) / sum(k - 1))} and that factor is
-applied. Under censoring it is only a first-order correction, so assume some downward
-bias remains.
-
-The estimate describes whatever was fed in. Given the per-replicate values
-\code{join_replicates} stores, that is a sum of log SNR over every peak the cluster
-caught in that replicate, which is inflated where the peak count varies between
-replicates. It is the same scale the feature matrix is built on.
+Estimate the shared within-feature SD from censored replicate data
 }
 \seealso{
 \code{\link{fit_censored_normal}}

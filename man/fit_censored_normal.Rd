@@ -26,12 +26,10 @@ A list of numeric vectors \code{mu}, \code{se}, \code{lower},
 \code{upper}, each the length of \code{k}.
 }
 \description{
-A feature is measured in \code{n} injections but detected in only \code{k} of
+A feature is measured in \code{n} replicates but detected in only \code{k} of
 them, because the peak caller reports nothing below its SNR threshold.
 Averaging the \code{k} detected values overestimates the true mean, since
-every draw that fell short was discarded before it could be averaged. This
-returns the mean that maximizes the censored normal log-likelihood instead,
-together with a confidence interval.
+it fell short. This function returns the mean that maximizes the censored normal log-likelihood instead.
 }
 \section{The likelihood}{
 
@@ -41,41 +39,14 @@ the probability of landing below the
 censoring point \code{c}. Multiplying and taking logs,
 \deqn{\log L(\mu) = \sum_{detected} \log \phi(x_i; \mu, \sigma) +
       (n - k) \log \Phi((c - \mu) / \sigma).}
-Two forces act on \code{mu}. The first term pulls it toward the mean of the
-detected values -- fit what was actually seen. The second pulls it down: the
-more injections came back empty, the lower \code{mu} must be for that many
-misses to be plausible. The estimate is where the two balance, so identical
-detected values imply very different means depending on how many injections
-missed them.
-}
-
-\section{Relation to fit_truncated_normal}{
-
-This is the censored counterpart of \code{\link{fit_truncated_normal}}, which
-Step 1 uses for the same reason -- both undo the bias a detection threshold
-introduces. Censoring is the easier of the two: here the number of missed
-injections is known to be \code{n - k}, whereas under truncation it is not, so
-no normalizing constant is needed and the likelihood is shorter.
 }
 
 \section{Choosing sigma}{
 
-\code{sigma} is a declared parameter, not something the pipeline estimates.
-Nothing in Step 2 or Step 3 fits a log SNR SD -- the only variance parameter
-there is \code{model_coef_mz}, which describes m/z, not log SNR.
+\code{sigma} is a declared parameter
 Measuring the within-feature SD across replicates
 requires features detected in every replicate, and that is exactly the
-subpopulation in which no censoring occurred.
-}
-
-\section{Cases needing no optimizer}{
-
-When \code{k == n} nothing was censored and the ordinary sample mean is the
-MLE, with standard error \code{sigma / sqrt(n)}. When \code{k == 0} the
-likelihood has no interior maximum -- lowering \code{mu} always improves the
-fit -- so the estimate is \code{-Inf} and only the upper confidence bound
-carries information: the largest mean that could still plausibly produce
-\code{n} straight non-detections.
+sub-population in which no censoring occurred.
 }
 
 \seealso{

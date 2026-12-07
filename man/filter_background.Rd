@@ -20,7 +20,12 @@ filter_background(
 
 \item{blank_row}{Integer or NA: row holding the pooled blanks.}
 
-\item{params}{List: the background parameters Step 3 measured.}
+\item{params}{List: the background parameters Step 3 measured, namely the censoring
+point and the within-feature standard deviation. The censoring point is the floor of the
+lowest log SNR surviving into the peak lists, which recovers the SNR threshold set in
+Step 1, since Step 1 discards everything below it. The standard deviation is the median
+spread of a feature's log SNR across replicate injections of the same sample, taken over
+features that sample detected in every replicate, where nothing has been censored.}
 
 \item{sample_wells}{Matrix: replicate by feature lnSNR, pooled for the sample estimate.}
 

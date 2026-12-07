@@ -58,7 +58,8 @@ detection model. Default \code{seq(0.05, 0.99, 0.05)}.}
 A list with:
 \describe{
 \item{mz}{Numeric: cluster centre m/z values.}
-\item{total_log_snr}{Numeric: total log SNR per cluster (sum across replicates).}
+\item{total_log_snr}{Numeric: log of the cluster's total SNR, i.e.
+\code{log(sum(exp(log_snr)))} over every peak in it, not the sum of the logs.}
 \item{prob}{Numeric: detection probability (0-1).}
 \item{log_snr}{Numeric: mean across detecting replicates of each replicate's
 log summed SNR. Within one replicate the peaks of a cluster add as SNRs, so that

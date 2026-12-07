@@ -65,8 +65,7 @@ mass_shift1, mass_shift2, n_calibration_matches1, n_calibration_matches2, and \c
 (named list of all computed metrics) and, for single-metric calls, a legacy \code{$score}.
 }
 \description{
-Pre-collapses each spectrum at 1 ppm, calibrates both to a global
-reference using a multiplicative ppm correction, performs 1:1
+Calibrates to a global reference using a multiplicative ppm correction, performs 1:1
 nearest neighbor matching within ppm tolerance, and computes
-an entropy (similarity) score, higher entropy means increased similarity.
+a similarity score using a variety of different measures.
 }

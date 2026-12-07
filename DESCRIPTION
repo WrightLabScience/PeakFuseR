@@ -5,14 +5,16 @@ Authors@R:
     person("Nishant", "Panicker", role = c("aut", "cre"),
            email = "nishant.panicker@pitt.edu")
 Description: A pipeline for processing direct infusion mass spectrometry (DIMS) data using Gaussian model-based clustering. Performs per-file peak calling, ringing artifact removal, inter-sample calibration and quality control, and sample alignment into a sparse sample-by-feature matrix. The package was designed for exometabolomics data acquired via liquid extraction surface analysis (LESA) on QExactive Plus instruments.
-URL: https://github.com/nishantp28/PeakFuseR
-BugReports: https://github.com/nishantp28/PeakFuseR/issues
+URL: https://github.com/WrightLabScience/PeakFuseR
+BugReports: https://github.com/WrightLabScience/PeakFuseR/issues
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
 Imports:
     data.table,
+    grDevices,
+    graphics,
     Matrix,
     stats,
     utils

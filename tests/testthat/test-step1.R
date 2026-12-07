@@ -3,8 +3,8 @@
 test_that("call_peaks recovers the ions that were planted", {
   set.seed(1)
   mz <- rep(seq(150, 190, length.out = 12), each = 6)
-  dat <- data.frame(mz   = mz * (1 + rnorm(length(mz), 0, 1e-6)),
-                    snr  = exp(runif(length(mz), 1.5, 3.5)),
+  dat <- data.frame(mz = mz * (1 + rnorm(length(mz), 0, 1e-6)),
+                    snr = exp(runif(length(mz), 1.5, 3.5)),
                     scan = rep(1:6, times = 12))
 
   res <- suppressMessages(call_peaks(input_data = dat, mz_starts = 150, scan_widths = 50))
