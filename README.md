@@ -28,8 +28,6 @@ their defaults and showing what each step returns. The walkthrough also covers h
 `.raw` files to the centroided input peaklists the package expects.
 
 **[Read the rendered walkthrough](https://htmlpreview.github.io/?https://github.com/WrightLabScience/PeakFuseR/blob/main/examples/walkthrough.html)**
-— no installation needed. GitHub serves `.html` as source text, so the link goes through
-htmlpreview, which returns the same file as a web page.
 
 To render it yourself:
 
