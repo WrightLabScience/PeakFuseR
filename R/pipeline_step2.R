@@ -6,9 +6,12 @@
 #'
 #' @param input_dir Character: directory containing processed RDS files.
 #' @param sample_ids_path Character: path to the sample IDs RDS file
-#'   (matrix with rownames = file stems, 2 columns = strain IDs).
+#'   (matrix with rownames = file stems). One column, or a named vector, gives one strain
+#'   per sample; two columns name the two strains of a co-culture. Blanks are \code{-1}.
 #' @param output_path Character: path for the output QC CSV.
-#' @param blanks_dir Character or NULL: directory with blank RDS files.
+#' @param blanks_dir Character or NULL: directory holding the blanks, for when they are kept
+#'   apart from the files being calibrated. Default NULL, which takes the blanks from
+#'   \code{input_dir}, identified by the \code{-1} rows of the sample map.
 #' @param top_n_peaks,min_frequency_fraction,reference_window_size,calibration_ppm,top_calibration_peaks
 #'   Global-reference and calibration parameters (see \code{build_global_reference}, \code{calibrate_to_reference}).
 #' @param min_replicates,min_calibration_matches,min_peaks,mass_shift_threshold,ppm_shift_threshold
@@ -77,7 +80,7 @@ calibrate_files <- function(input_dir,
   ##############################
   # Load sample metadata
   ##############################
-  all_sample_ids <- readRDS(sample_ids_path)
+  all_sample_ids <- as_strain_pair_matrix(readRDS(sample_ids_path))
   sample_names <- rownames(all_sample_ids)
 
   ##############################
@@ -166,32 +169,36 @@ calibrate_files <- function(input_dir,
   ##############################
   # Handle blanks
   ##############################
-  if (!is.null(blanks_dir)) {
-    blank_files <- list.files(blanks_dir, pattern = "\\.RDS$", full.names = TRUE)
-    if (length(blank_files) > 0L) {
-      log_message(paste("Processing", length(blank_files), "blanks"), step = "Step 2")
-      for (bf in blank_files) {
-        spec <- readRDS(bf)
-        cal <- do.call(calibrate_to_reference,
-                       with_dots(list(mz = spec$mz, log_snr = spec$log_snr,
-                                      ref_mz = ref$mz, ref_freq = ref$frequency,
-                                      ppm = calibration_ppm,
-                                      top_n = top_calibration_peaks),
-                                 dots, calibrate_to_reference))
-        results[[length(results) + 1L]] <- data.table(
-          strain1 = -1L,
-          strain2 = -1L,
-          replicate_file = bf,
-          ppm_shift = cal$ppm_shift,
-          mass_shift = cal$mass_shift,
-          n_calibration_matches = cal$n_matches,
-          n_peaks = length(spec$mz),
-          # A blank has no replicate group, but it does have to be calibratable: Step 3
-          # moves blanks onto the sample m/z axis with this shift before subtracting.
-          passes_qc_da = cal$n_matches >= min_anchors,
-          passes_qc_ppm = cal$n_matches >= min_anchors,
-          passes_qc = cal$n_matches >= min_anchors)
-      }
+  # The blanks sit in input_dir with everything else and the sample map already names them,
+  # so they are taken from there. blanks_dir overrides that, for blanks kept apart from the run.
+  blank_files <- if (!is.null(blanks_dir)) {
+    list.files(blanks_dir, pattern = "\\.RDS$", full.names = TRUE)
+  } else {
+    file_paths[file_stems %in% rownames(all_sample_ids)[all_sample_ids[, 1L] %in% c("-1", -1L)]]
+  }
+  if (length(blank_files) > 0L) {
+    log_message(paste("Processing", length(blank_files), "blanks"), step = "Step 2")
+    for (bf in blank_files) {
+      spec <- readRDS(bf)
+      cal <- do.call(calibrate_to_reference,
+                     with_dots(list(mz = spec$mz, log_snr = spec$log_snr,
+                                    ref_mz = ref$mz, ref_freq = ref$frequency,
+                                    ppm = calibration_ppm,
+                                    top_n = top_calibration_peaks),
+                               dots, calibrate_to_reference))
+      results[[length(results) + 1L]] <- data.table(
+        strain1 = -1L,
+        strain2 = -1L,
+        replicate_file = bf,
+        ppm_shift = cal$ppm_shift,
+        mass_shift = cal$mass_shift,
+        n_calibration_matches = cal$n_matches,
+        n_peaks = length(spec$mz),
+        # A blank has no replicate group, but it does have to be calibratable: Step 3
+        # moves blanks onto the sample m/z axis with this shift before subtracting.
+        passes_qc_da = cal$n_matches >= min_anchors,
+        passes_qc_ppm = cal$n_matches >= min_anchors,
+        passes_qc = cal$n_matches >= min_anchors)
     }
   }
 
@@ -208,6 +215,19 @@ calibrate_files <- function(input_dir,
 }
 
 # Build strain-pair lookup from sample IDs matrix
+# One strain per sample is the common case, so a single column or a named vector is accepted
+# and read as a monoculture. Two columns name the two strains in a co-culture.
+as_strain_pair_matrix <- function(x) {
+  if (is.null(dim(x))) x <- matrix(x, ncol = 1L, dimnames = list(names(x), NULL))
+  if (ncol(x) == 1L) x <- cbind(x, x)
+  if (ncol(x) != 2L)
+    stop("sample IDs must have one or two columns, not ", ncol(x))
+  if (is.null(rownames(x)))
+    stop("sample IDs need row names: the file stem each row belongs to")
+  colnames(x) <- c("strain1", "strain2")
+  x
+}
+
 build_strain_pairs <- function(sample_ids, file_stems, sample_names,
                                file_paths, min_replicates = 2L) {
   # Match file stems to sample IDs

@@ -18,12 +18,5 @@ drop_incomplete_groups(groups, keep)
 A group is one compound read several times over, so if the background filter finds any
 member indistinguishable from the medium, the argument is that every member is medium
 too and the whole group should go. This pools the blank evidence across the group rather
-than judging each feature alone, which is the point: a weak member on its own may clear
-the bar that its stronger sibling failed.
-}
-\details{
-It is deliberately aggressive. A group only has to lose one member to be removed
-entirely, so the chance of removal climbs with group size: on AED, 42.8 percent of
-envelope members fail the filter, and only 2,485 of 11,718 envelopes come through
-untouched. Use it where a group is more trustworthy than a feature.
+than judging each feature alone.
 }

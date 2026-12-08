@@ -20,10 +20,6 @@ List of integer vectors, lowest m/z first.
 }
 \description{
 A polymer differs from its neighbour by one repeat unit, so it forms a long run at a
-fixed step. Length is the proof: with a per-step match rate of 0.2 at 1 ppm, a run of
-eight arises by chance about three times in this matrix against the 56 observed.
-}
-\details{
-A series is found twice, once for the monoisotopic peaks and again for their 13C copies,
-so a chain starting one 13C step above another is dropped as the duplicate it is.
+fixed step. A series is found twice, once for the monoisotopic peaks and again for their 13C copies,
+so a chain starting one 13C step above another is dropped as a duplicate.
 }

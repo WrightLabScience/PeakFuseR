@@ -93,10 +93,9 @@ matrix as their own row and records the measured sigma and censoring point along
 \details{
 Four operations contribute to one keep mask, and nothing is dropped until all of them
 have had their say. The background filter (\code{\link{filter_background}}) decides what
-clears the medium; the three collapses keep one feature per group.
+clears the medium. The three collapses keep one feature per group.
 
 Groups are found on the matrix as Step 3 left it, before the background filter, because
-filtering thins a series and a series needs every member to be found at all. On AED,
-searching the filtered matrix finds 21 polymer chains where the unfiltered one gives 183.
+filtering thins a series and a series needs every member to be found at all.
 The collapse then applies to whichever members survived.
 }

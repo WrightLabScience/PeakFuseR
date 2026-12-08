@@ -16,7 +16,7 @@ call_peaks(
   collapse_ppm = 5,
   var_percentile = 75,
   enable_ringing_filter = TRUE,
-  coef_mode = "per_file",
+  coef_mode = "per_window",
   model_coefs = NULL,
   interval_size = 0.05,
   window_size = 0.2,
@@ -85,7 +85,7 @@ before the final collapse and discard the flagged satellite peaks, retaining the
 parents. If FALSE, skip the filter.
 entirely; per-cluster aggregation is retained so downstream collapse works as usual.}
 
-\item{coef_mode}{Character: one of "per_file" (default), "per_window" or "user".
+\item{coef_mode}{Character: one of "per_window" (default), "per_file" or "user".
 "per_file" estimates variance coefficients once from the full dataset and uses them everywhere.
 "per_window" estimates coefficients independently for each (full_scan, sim_window) subset (and for each
 overlap region in Phase 2), falling back to the global estimate if subset-level estimation fails.

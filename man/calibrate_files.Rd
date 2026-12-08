@@ -31,11 +31,14 @@ calibrate_files(
 \item{input_dir}{Character: directory containing processed RDS files.}
 
 \item{sample_ids_path}{Character: path to the sample IDs RDS file
-(matrix with rownames = file stems, 2 columns = strain IDs).}
+(matrix with rownames = file stems). One column, or a named vector, gives one strain
+per sample; two columns name the two strains of a co-culture. Blanks are \code{-1}.}
 
 \item{output_path}{Character: path for the output QC CSV.}
 
-\item{blanks_dir}{Character or NULL: directory with blank RDS files.}
+\item{blanks_dir}{Character or NULL: directory holding the blanks, for when they are kept
+apart from the files being calibrated. Default NULL, which takes the blanks from
+\code{input_dir}, identified by the \code{-1} rows of the sample map.}
 
 \item{file_suffix}{Character: suffix to strip when matching file stems
 to sample IDs (default \code{"_step1"}).}

@@ -29,8 +29,3 @@ because the instrument reports m/z: swapping H for Na moves a singly charged ion
 envelope, whose spacing is \code{1.0033548 / z}, which is why this must run after
 \code{\link{find_isotope_envelopes}} rather than beside it.
 }
-\details{
-Requiring each form to carry its own envelope is what separates a group from a bare mass
-coincidence, which on this matrix runs at 1.9x against 7.7x with the envelope demanded.
-Both forms must share a charge, since they are the same molecule read at the same z.
-}

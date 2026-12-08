@@ -22,7 +22,7 @@ filter_background(
 
 \item{params}{List: the background parameters Step 3 measured, namely the censoring
 point and the within-feature standard deviation. The censoring point is the floor of the
-lowest log SNR surviving into the peak lists, which recovers the SNR threshold set in
+lowest log SNR surviving into the peaklists, which recovers the SNR threshold set in
 Step 1, since Step 1 discards everything below it. The standard deviation is the median
 spread of a feature's log SNR across replicate injections of the same sample, taken over
 features that sample detected in every replicate, where nothing has been censored.}
@@ -40,9 +40,7 @@ Logical vector, one element per feature.
 \description{
 Nothing is subtracted: the operation decides which features clear the bar and returns
 that as a mask. The background operation of Step 4, separated from the file handling so it can be
-tested and reused on matrices already in memory. Returns the keep mask rather than a
-subset matrix, so a caller can combine it with the other Step 4 operations before
-anything is dropped.
+tested and reused on matrices already in memory.
 }
 \section{The background side}{
 

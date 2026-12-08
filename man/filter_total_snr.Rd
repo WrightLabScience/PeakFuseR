@@ -29,6 +29,5 @@ the column sum rather than any single sample's value: a feature seen weakly in m
 samples and one seen strongly in a single sample are both retained, and a feature seen
 once and faintly is not. The threshold is given as an SNR and compared on the log scale,
 so a threshold of 1 gives \code{log(1) = 0} and keeps every feature carrying any signal
-at all. The default of zero gives \code{log(0) = -Inf} and disables the filter outright,
-which also keeps a feature whose samples sum to exactly zero.
+at all. The default of zero gives \code{log(0) = -Inf} and disables the filter outright.
 }

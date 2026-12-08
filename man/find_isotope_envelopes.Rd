@@ -19,16 +19,11 @@ find_isotope_envelopes(
 \item{lnsnr}{Numeric vector: a per-feature intensity, used for the weaker-than-parent
 rule and for ranking parents.}
 
-\item{ppm}{Numeric: matching tolerance. Default 1; at 3 the errors inside long runs are
-flat across the window, which is what coincidence looks like.}
+\item{ppm}{Numeric: matching tolerance. Default 1.}
 
 \item{min_length}{Integer: shortest envelope kept. Default 3.}
 
-\item{max_charge}{Integer: highest charge searched. Default 1. Direct infusion of small
-molecules gives singly charged ions almost exclusively, and the charge mix is a useful
-check on whether the search is working: on AED at 1 ppm, searching to z = 3 returns
-4,675, 3,682 and 3,361 envelopes at z = 1, 2 and 3, which is not what real ionisation
-looks like and says the extra charges are mostly finding coincidences.}
+\item{max_charge}{Integer: highest charge searched. Default 1.}
 
 \item{min_abundance_rank}{Numeric: a parent must rank this high by \code{lnsnr}.
 Default \code{Inf}, letting any feature start an envelope.}
@@ -43,13 +38,6 @@ the last. In m/z the step is \code{1.0033548 / z}, so searching one charge at a 
 keeping whichever gives the longer envelope is also what assigns the charge.
 }
 \details{
-\code{min_abundance_rank} caps how far down the intensity list a parent may sit, and
-defaults to no cap. A chance model makes shallow parents look far safer than deep ones,
-but it assumes the two links in a run are independent and they are not, so it overstates
-the case. The model-free check disagrees with it: mass errors inside accepted envelopes
-are flat across the window at every depth, which is what coincidence looks like, whereas
-the polymer chains under the same test are clearly peaked. Neither result is trustworthy
-here, because master m/z is a centroid over every well and the difference between two
-centroids is nearly as wide as the tolerance itself. Until that is settled by a tighter
-tolerance or by searching single spectra, no depth is demonstrably better than another.
+\code{min_abundance_rank} caps how far down in intensity a parent may be, and
+defaults to no cap.
 }
