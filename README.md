@@ -1,3 +1,5 @@
+<img src="inst/PeakFuseR_logo.png" align="right" height="150" alt="PeakFuseR logo" />
+
 # PeakFuseR
 
 PeakFuseR is a data-adaptive direct-infusion MS data processing pipeline using Gaussian model-based clustering.
@@ -24,6 +26,12 @@ representing the exometabolomes of six strains (labelled A through F) are proces
 background-filtered sample-by-feature matrix, running each of the four functions at
 their defaults and showing what each step returns. The walkthrough also covers how to go from instrument-associated
 `.raw` files to the centroided input peaklists the package expects.
+
+**[Read the rendered walkthrough](https://htmlpreview.github.io/?https://github.com/WrightLabScience/PeakFuseR/blob/main/examples/walkthrough.html)**
+— no installation needed. GitHub serves `.html` as source text, so the link goes through
+htmlpreview, which returns the same file as a web page.
+
+To render it yourself:
 
 ```sh
 Rscript -e 'rmarkdown::render("examples/walkthrough.Rmd")'
