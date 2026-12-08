@@ -1,0 +1,318 @@
+---
+title: "Full walkthrough of PeakFuseR for direct infusion MS1 data analysis"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    df_print: kable
+editor_options: 
+  markdown: 
+    wrap: 72
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4)
+```
+
+This walkthrough processes a subset of the exometabolomics dataset used
+in the associated publication. Here, 20 direct-infusion peaklists
+representing the exometabolomes of six strains (labelled A through F)
+are processed into a background-filtered sample-by-feature matrix,
+running each of PeakFuseR's four functions at their defaults and showing
+what each step returns.
+
+```{r libs, message = FALSE}
+library(data.table)
+library(Matrix)
+library(PeakFuseR)
+```
+
+`Matrix` is attached because Steps 3 and 4 return sparse matrices.
+
+Render it from the `examples/` directory:
+
+``` sh
+Rscript -e 'rmarkdown::render("walkthrough.Rmd")'
+```
+
+# From instrument files to peak lists
+
+PeakFuseR takes centroided peaklists, not instrument-acquired RAW files,
+with one row per detected ion, with the m/z and snr recorded as shown
+below. Getting from a Thermo `.raw` file to an appropriate delimited
+file that can be used as input for PeakFuseR is a separate step, and
+there are two main routes to achieve this.
+
+**Galaxy.** The *Process Scans (and SIM-Stitch)* tool, from the
+`computational-metabolomics` repository, reads vendor files and averages
+scans. It is the Galaxy wrapper around `dimspy process-scans`. For
+spectral-stitching acquisitions it also joins the SIM windows. Upload
+the `.raw` files, run the tool, then convert its HDF5 peak lists to text
+with the companion *HDF5 peaklists to text* tool. Processing Thermo
+`.raw` files means accepting the RawFileReader licence terms, which
+Galaxy will prompt for.
+
+**Locally.** Centroided peaklists can also be acquired by installing
+[DIMSpy](https://github.com/computational-metabolomics/dimspy) into a
+conda environment and using the Python script provided in the
+`examples/` directory. This is how the input files used in this example
+were produced.
+
+``` sh
+mkdir -p dat out temp     # .raw files go in dat/
+python ExportScans_v5.py dat
+```
+
+All three directories are required: `dat/` holds the input `.raw` files,
+`out/` receives one `.csv` per input, and `temp/` is scratch space for
+the per-scan files the script writes and then deletes. Anything already
+in `out/` is skipped, so an interrupted run can be resumed.
+
+The script keeps the SIM windows and drops full-scan survey spectra,
+recognizing them by their m/z span: wider than 1000 Da (configurable
+within the Python script) is a survey scan. Noise is estimated with
+DIMSpy's `noise_packets` method, which is what populates the `snr`
+column the pipeline reads.
+
+PeakFuseR reads the columns it requires (i.e., `mz` and `snr`) and
+ignores the rest of the columns.
+
+# The example dataset
+
+The input is comprised of the exometabolomes of six *Streptomyces*
+strains at three replicate injections each, plus two medium blanks. Each
+file is truncated to m/z 70-250, the first two SIM windows of the
+original acquisition, so the example runs quickly. The windows overlap
+by 20 m/z exactly as in the full dataset, so the pipeline's overlap
+handling still runs.
+
+| file | contents |
+|------------------------------------|------------------------------------|
+| `strainA..F_rep1..3.csv.gz` | three replicate injections of each of six strains |
+| `blank1..2.csv.gz` | two medium blanks |
+| `sample_ids.RDS` | the sample map: strain labels, file prefixes as rownames, blanks `-1` |
+
+```{r paths}
+data_dir <- file.path("..", "inst", "extdata", "exometabolomics_subset")
+ids <- readRDS(file.path(data_dir, "sample_ids.RDS"))
+files <- rownames(ids) # the file prefixes, used throughout
+rbind(head(ids, 6), tail(ids, 2)) # a snapshot of the sample metadata file
+```
+
+The sample map is a one-column matrix whose row names are the file
+prefixes. Step 2 matches files to samples by those names, and reads a
+strain ID of `-1` as a blank. A second column is accepted for
+co-cultures, naming the two strains with distinct IDs (same IDs assumes
+a monoculture or a single sample).
+
+```{r peek}
+one <- fread(file.path(data_dir, "strainA_rep1.csv.gz"))
+head(one, 5) # Snapshot of the input peaklist
+```
+
+`mz` and `snr` are the two columns PeakFuseR uses. Every ion the
+instrument reported is here, including noise: the three rows above near
+m/z 70.06 (that span the vertical dashed lines shown below) are the same
+ion seen in different replicate scans, which is the redundancy Step 1
+exists to resolve.
+
+```{r, echo=FALSE}
+plot(one$mz, log(one$snr), xlim = c(70.04, 70.09), xlab = "m/z", ylab = "lnSNR (natural log of SNR)",
+     pch = 16, cex = 0.8)
+abline(v = c(70.062, 70.067), lty = 2)
+legend("topright", legend = c("raw ions"), pch=16)
+
+out_dir <- "walkthrough_output"
+dir.create(file.path(out_dir, "step1"), recursive = TRUE, showWarnings = FALSE)
+```
+
+# Step 1: Call peaks
+
+`call_peaks()` clusters each file independently in m/z and lnSNR, flags
+ringing artifacts, and collapses what remains. The acquisition geometry
+has to be provided, i.e., where each SIM window starts and how wide it
+is.
+
+```{r step1-intro, echo=TRUE}
+mz_starts <- c(70, 250) # Starting m/z values of the SIM windows
+scan_widths <- c(200, 200) # Individual widths of the corresponding windows
+
+# Here is Step 1 run on one such input file already loaded into memory
+step1_out <- call_peaks(input_data = one, mz_starts = mz_starts, scan_widths = scan_widths,
+           output_path = file.path(out_dir, "step1", paste0("strainA_rep1_step1.RDS")), plot_normality_qq = TRUE)
+```
+
+Running the `call_peaks()` function with `plot_normality_qq = TRUE` returns a PNG file with a Quantile-Quantile plot showing how far the distribution of the data deviates from the theoretical normal distribution, and whether the input files being processed would be amenable to PeakFuseR's Gaussian model-based clustering algorithm. In this case, the data do appear to be normally distributed in m/z and log SNR (lnSNR) space. This is why we use the natural logarithm of the SNR.
+
+```{r qq, echo = FALSE, out.width = "100%", fig.cap = "Within-bin m/z and lnSNR against the normal."}
+knitr::include_graphics("qq_plot.png")
+```
+
+Let us understand what is happening at each stage of the `call_peaks()` run.
+Setting `return_intermediates = TRUE` returns the object each stage produced
+rather than only the final peak list, which is what the plots below describe.
+
+```{r step1-stages, message = FALSE, results = "hide"}
+stages <- call_peaks(input_data = one, mz_starts = mz_starts, scan_widths = scan_widths,
+                     return_intermediates = TRUE)
+raw <- as.data.table(stages$raw) # every ion, annotated with its scan
+clusters <- as.data.table(stages$ringing)  # one row per cluster, with the ringing flag
+```
+
+## Scan boundaries: `spectrum_to_windows()`
+
+The instrument writes one long peaklist with no column saying which scan a row
+came from. That structure is recoverable, because m/z climbs through a
+scan and goes back to the starting m/z when the next replicate scan begins. Plotting m/z against position in the file
+makes the pattern easily visible.
+
+```{r stage-sawtooth, echo = FALSE, fig.height = 3.8}
+w <- sort(unique(raw$sim_window))
+cols <- c("dodgerblue3", "firebrick3")
+par(mar = c(4.2, 4.4, 1.2, 1), las = 1)
+plot(seq_len(nrow(raw)), raw$mz, pch = 16, cex = 0.15,
+     col = cols[match(raw$sim_window, w)],
+     xlab = "Row index in the centroided peaklist", ylab = "m/z", xlim=c(0,2.011e4))
+legend("topleft", bty = "n", pch = 16, col = cols, legend = w, cex = 0.9)
+```
+
+Each sawtooth is one replicate scan. The blue sawtooth lines are the first SIM window
+sweeping m/z 70 to 270 nine times; the red sawtooth lines that follow are the second
+window, 250 to 450. The two overlap by 20 Da, and ions in that overlap region are
+re-clustered afterwards so they are not counted twice.
+
+## Clustering: `cluster_scan_windows()`
+
+Within a window, repeated measurements of one ion form clouds in m/z and
+lnSNR. A Gaussian is fitted to each group, its width set by the model standard deviation along m/z and lnSNR, computed as described in the publication.
+
+```{r stage-clusters, echo = FALSE, fig.height = 4.2}
+lo <- 115.0349
+hi <- 115.0366
+sel <- raw[mz >= lo & mz <= hi & !is.na(cluster)]
+cen <- sel[, .(mz = mean(mz), lnsnr = mean(log_snr), n = .N), by = cluster][order(mz)]
+par(mar = c(4.2, 4.4, 1.2, 1), las = 1)
+plot(sel$mz, sel$log_snr, pch = 16, cex = 0.8, col = "black",
+     xlim = c(lo, hi), ylim = range(sel$log_snr) + c(-0.35, 0.45),
+     xlab = "m/z", ylab = "lnSNR")
+th <- seq(0, 2 * pi, length.out = 200)
+for (i in seq_len(nrow(cen))) for (k in c(1, 2))
+  lines(cen$mz[i] + k * stages$coefs[1] * cen$mz[i] * cos(th),
+        cen$lnsnr[i] + k * stages$coefs[2] * sin(th),
+        col = adjustcolor("dodgerblue3", 0.8), lwd = 1.5)
+points(cen$mz, cen$lnsnr, pch = 4, cex = 0.8, lwd = 2.2, col = "dodgerblue4")
+legend("topleft", bty = "n", pch = c(16, 4, NA), lty = c(NA, NA, 1),
+       lwd = c(NA, 2.2, 1.5), cex = 0.8,
+       col = c("black", "dodgerblue4", "dodgerblue3"),
+       legend = c("raw ions", "cluster center", "Gaussian contour"))
+```
+
+Here, we see PeakFuseR detects four distinct clusters, with the ellipses
+marking the Gaussian contours (i.e., the fitted standard deviations). What happens at the next step?
+
+## Ringing: `detect_ringing()`
+
+An intense ion often has artifactual peaks on either side of it representing "ringing" caused due to the Fourier transform process. These are real measurements from the instrument, but don't represent true chemical species, and they cluster as
+tightly as genuine ions, so Gaussian clustering alone will not remove them.
+
+```{r stage-ringing, echo = FALSE, fig.height = 3.8}
+parent <- 115.03638
+win <- parent * 150e-6
+nb <- clusters[mz >= parent - win & mz <= parent + win]
+nb[, off := (mz - parent) / parent * 1e6]
+par(mar = c(4.2, 4.4, 1.2, 1), las = 1)
+plot(NA, xlim = c(-150, 150), ylim = c(0, max(nb$log_snr) * 1.12),
+     xlab = "offset from the parent (ppm)", ylab = "lnSNR")
+with(nb[is_ringing == 1], segments(off, 0, off, log_snr, col = "grey65", lwd = 2))
+with(nb[is_ringing != 1], segments(off, 0, off, log_snr, col = "firebrick3", lwd = 3))
+legend("topright", bty = "n", lwd = c(3, 2), col = c("firebrick3", "grey65"), cex = 0.9,
+       legend = c("kept", "flagged as ringing"))
+```
+
+In the above plot, the parent peak has a lnSNR value above 8, and the clusters around it are flagged and
+removed, leaving the parent alone. The three smaller clusters shown in the previous plot are
+among them. While Gaussian model-based clustering resolved them correctly as distinct groups, this stage is what recognizes them as artifacts of the highly intense peak beside them.
+
+Each output is a list with the following structure:
+
+```{r step1-out}
+s1 <- readRDS(file.path(out_dir, "step1", "strainA_rep1_step1.RDS"))
+str(s1, max.level = 1, give.attr = FALSE)
+```
+
+`mz` and `log_snr` are the called peaks, `obs` is how many scans each peak was seen in, and the counts record how many data points each of the filters removed. Here is a snapshot of the Step 1 output for just one file.
+
+```{r step1-head}
+head(data.table(mz = s1$mz, log_snr = round(s1$log_snr, 3), obs = s1$obs), 5)
+```
+
+```{r step1-counts}
+data.table(peaks_raw = s1$n_peaks_raw,
+           clusters = s1$n_clusters_pre_filter,
+           ringing_removed = s1$n_ringing_removed,
+           kept = length(s1$mz))
+```
+
+As seen above, out of 26K centroided ions, PeakFuseR detected 3,381 clusters, out of which the final output only retained 2,113. Once, we run `call_peaks()` on all of the input files, we are ready to proceed to Step 2.
+
+```{r step1, message = FALSE, results = "hide"}
+out_dir <- "walkthrough_output"
+mz_starts <- c(70, 250)
+scan_widths <- c(200, 200)
+for (f in files) {
+  dst <- file.path(out_dir, "step1", paste0(f, "_step1.RDS"))
+  if (!file.exists(dst))
+    call_peaks(input_path = file.path(data_dir, paste0(f, ".csv.gz")),
+               mz_starts = mz_starts, scan_widths = scan_widths, output_path = dst)
+}
+```
+
+```{r step1_show, echo=TRUE, eval=FALSE}
+out_dir <- "walkthrough_output"
+for (f in files) { # recall that files only contains the file prefixes
+  dst <- file.path(out_dir, "step1", paste0(f, "_step1.RDS")) # set the output file names
+  if (!file.exists(dst)) # will skip if the output already exists, to save time
+    call_peaks(input_path = file.path(data_dir, paste0(f, ".csv.gz")), # set the input paths
+               mz_starts = mz_starts, scan_widths = scan_widths, output_path = dst)
+}
+```
+
+# Step 2: Calibrate files
+
+`calibrate_files()` builds a global reference from the high SNR peaks seen most often
+across files, matches each individual replicate file to this reference, and records the mass offsets in an output CSV file (by default labelled `step2_qc.csv`. These CSVs also record which replicates passed the quality control (QC) filters described in the publication. Files that fail QC are excluded from Step 3.
+
+```{r step2, message = FALSE, results = "hide"}
+qc_path <- file.path(out_dir, "step2_qc.csv")
+calibrate_files(input_dir = file.path(out_dir, "step1"),
+                sample_ids_path = file.path(data_dir, "sample_ids.RDS"),
+                output_path = qc_path,
+                file_suffix = "_step1", min_peaks = 1000)
+```
+
+The QC table has one row per file:
+
+```{r step2-out, echo=TRUE, eval=FALSE}
+qc <- fread(qc_path)
+rbind(head(qc, 5), tail(qc, 2))
+```
+
+```{r step2-out2, echo = FALSE, eval = TRUE}
+qc <- fread(qc_path)
+qc$strain <- qc$strain1
+qc <- qc[,c("strain", "replicate_file", "ppm_shift", "n_calibration_matches", "n_peaks", "passes_qc")]
+rbind(head(qc, 5), tail(qc, 2))
+```
+
+`ppm_shift` is the mass offset correction applied, `n_calibration_matches` how many reference peaks the file matched, and `passes_qc` whether the replicate can be used for downstream steps. Blanks appear with `strain = -1`.
+
+```{r step2-summary}
+qc[, .(files = .N, passed = sum(passes_qc),
+       median_ppm_shift = round(median(ppm_shift), 3),
+       max_abs_shift = round(max(abs(ppm_shift)), 3))]
+```
+Note that all files passed QC, with a median ppm offset very close to zero, and a max offset around 0.36 ppm. These offsets will be used to correct the m/z values of each of the replicates as they enter Step 3, peak alignment into a sample-by-feature matrix.
+
+```{r session}
+sessionInfo()
+```
