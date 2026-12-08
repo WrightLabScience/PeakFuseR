@@ -1,4 +1,4 @@
-<img src="inst/PeakFuseR_logo.png" align="right" height="150" alt="PeakFuseR logo" />
+<img src="inst/PeakFuseR_logo.png" height="150" alt="PeakFuseR logo" />
 
 # PeakFuseR
 
